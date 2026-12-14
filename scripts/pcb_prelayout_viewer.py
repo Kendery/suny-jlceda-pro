@@ -14,7 +14,7 @@ Usage:
 
 Example JSON schema:
 {
-  "title": "恒温校准控制板 4L PCB 预布局 (100x80mm)",
+  "title": "工业 24V 双路温控板 4L PCB 预布局 (100x80mm)",
   "width_mm": 100,
   "height_mm": 80,
   "edge_clearance_mm": 1.0,
@@ -40,6 +40,7 @@ import argparse
 import html
 import json
 import math
+import os
 import sys
 
 
@@ -229,10 +230,15 @@ def main():
     ap.add_argument('--out', required=True, help='Output HTML file path')
     args = ap.parse_args()
 
-    spec = json.load(open(args.spec, encoding='utf-8'))
+    with open(args.spec, encoding='utf-8') as f:
+        spec = json.load(f)
     issues = check_collisions(spec)
     doc = render_html(spec, issues)
-    open(args.out, 'w', encoding='utf-8').write(doc)
+    out_dir = os.path.dirname(os.path.abspath(args.out))
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    with open(args.out, 'w', encoding='utf-8') as f:
+        f.write(doc)
 
     print(f'Generated {args.out} ({spec["width_mm"]}x{spec["height_mm"]}mm, {len(spec.get("components",[]))} components, {len(issues)} issues)')
     for item in issues:

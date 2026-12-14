@@ -1,0 +1,98 @@
+# SunY JLCEDA Pro (`suny-jlceda-pro`)
+
+> Production-grade AI Agent Skill for **JLCEDA Pro / EasyEDA Pro (嘉立创EDA专业版)** — End-to-End Schematic (8 Stages) → Deterministic Hardware Math → PCB Layout & HTML Pre-Layout (8 Stages) → JLCPCB DFM / SMT Release.
+
+一套面向 **嘉立创 EDA 专业版（JLCEDA Pro / EasyEDA Pro）** 的**生产级 AI 硬件工程总控技能（Skill）**，与官方底层 CLI 驱动技能 [`easyeda-cli-skill`](https://github.com/easyeda/easyeda-cli-skill) 配套协同，解决 AI 画板常见的“盲画乱连、云端丢线、口算出错、文字重叠、脱离嘉立创工艺”等实战痛点。
+
+---
+
+## 核心特性
+
+- **双 8 阶段标准化闭环**：
+  - **原理图 8 阶段**：需求边界冻结 → 库存优先与立创库真规格核验 → 确定性脚本硬算 → A2 连续主干版式规划 → Source+Canvas 混合落盘 → 原生 ERC + Protel2 零单引脚门禁 → 分页高清 PNG 视觉复检 → 独立子代理证据驱动 P0/P1 对抗审核与 BOM 拆分。
+  - **PCB 8 阶段**：板框/安装孔/限高与嘉立创层叠冻结 → 强电/数字/模拟三区物理隔离 → **HTML5/SVG 交互式预布局与自动碰撞检测** → 载流/过孔/阻抗预算 → 关键路径优先布线（热环路/Kelvin/ESD 流经式/晶振孤岛/隔离槽） → 写入 PCB → L2 完整地平面与丝印精修 → 0 DRC + 2D/3D + Gerber/BOM/CPL 投产放行。
+- **嘉立创 EDA v4.1.x 实战避坑沉淀**：总结实测混合写盘法（解决 `ONLINE` 云工程下 `Source` 导线不合并与会话重开丢线问题）、T 型结点圆点拆段写法、8MB 分页导出规避、多页标题栏逐页保存、`getGeometry()` 实时极性判别。
+- **零依赖 Python 工程工具箱（告别大模型口算）**：
+  - `scripts/hw_calc.py`：IPC-2221 载流/压降、过孔并联数、MOS 栅极驱动高频功耗与开关损耗、Buck 电感纹波、NTC 比较器精确 2 节点 KCL 迟滞与 ADC 偏置、分压、RC 滤波、LED 限流。
+  - `scripts/verify_netlist_erc.py`：原生 ERC + Protel2 网表自动化门禁（0 Fatal / 0 Error / 0 电气警告 / 0 单引脚网络）。
+  - `scripts/split_inventory_bom.py`：将嘉立创导出的 BOM 自动按立创编号拆分为「现有库存出库」与「立创商城新采购」对照清单。
+  - `scripts/pcb_prelayout_viewer.py`：输入 JSON 布局规划，自动生成带 5mm 网格的交互式 HTML5/SVG 预布局图，并自动报出重叠、越界、侵入安装孔与隔离槽问题。
+- **渐进式上下文架构（极省 Token）**：顶层 `SKILL.md` 仅作精简总纲与路由表，按当前任务阶段按需读取 `references/` 对应手册。
+
+---
+
+## 目录结构
+
+```text
+suny-jlceda-pro/
+├── SKILL.md                              # 总控入口：六条铁律 + 按需路由表
+├── references/
+│   ├── schematic-workflow.md             # 原理图 8 阶段设计、绘图与验收规范
+│   ├── pcb-workflow.md                   # PCB 8 阶段布局布线与投产规范
+│   ├── lceda-pro-pitfalls.md             # 嘉立创 EDA v4.1.x API/云持久化避坑手册
+│   ├── jlcpcb-dfm-stackup.md             # 嘉立创 2/4 层层叠（7628/3313）、阻抗与 SMT/DFM 红线
+│   ├── schematic-audit-checklist.md      # 原理图证据驱动 P0/P1 独立审核清单
+│   └── pcb-layout-emi-checklist.md       # PCB 功率/混合信号/EMI/安规/DFT/DFA 签收清单
+└── scripts/
+    ├── hw_calc.py                        # 确定性硬件工程计算器（8 个子命令）
+    ├── verify_netlist_erc.py             # ERC + Protel2 零单引脚门禁校验
+    ├── split_inventory_bom.py            # 库存出库 vs 立创采购单自动拆分
+    └── pcb_prelayout_viewer.py           # 交互式 HTML5/SVG PCB 预布局与碰撞检测
+```
+
+---
+
+## 安装与使用
+
+### 1. 前置依赖
+1. 安装 **嘉立创 EDA 专业版桌面客户端（v4.1.70+，推荐 v4.1.128+）**。
+2. 与官方 CLI 驱动技能并列安装到你的 AI Agent 技能目录（支持 **Antigravity / Claude Code / Cursor / Codex**）：
+
+```bash
+# 示例：安装到项目工作区 .agents/skills/ 目录（或 ~/.claude/skills/）
+mkdir -p .agents/skills
+git clone https://github.com/easyeda/easyeda-cli-skill.git .agents/skills/easyeda-cli
+git clone https://github.com/Kendery/suny-jlceda-pro.git .agents/skills/suny-jlceda-pro
+```
+
+### 2. 日常调用方式
+安装后无需手动拼长提示词，直接向 AI 发出自然语言指令即可自动联动 `easyeda-cli` + `suny-jlceda-pro`：
+- **画原理图**：`使用 suny-jlceda-pro 技能，结合我目录里的需求文档和库存表，先做方案规划和关键参数计算，再画原理图。`
+- **打磨/审核原理图**：`按 suny-jlceda-pro 规范重构连续主干走线、跑 ERC 门禁，并启动独立审核排查 P0/P1 风险。`
+- **做 PCB 预布局与 DFM**：`按 suny-jlceda-pro 进行 4 层板分区规划，先生成 HTML 预布局图确认净空与碰撞，再转嘉立创 PCB。`
+
+### 3. 脚本命令行速查
+
+```bash
+# 1. 计算 10A 外层 1oz 走线宽与 0.3mm 过孔并联数
+python3 scripts/hw_calc.py trace --current 10 --temp-rise 10 --oz 1
+python3 scripts/hw_calc.py via --current 10 --drill-mm 0.3
+
+# 2. 校验 100kHz MOS 栅极电阻热降额
+python3 scripts/hw_calc.py gate --qg-nc 105 --vdd 12 --fsw-khz 100 --r-ext 5.1 --r-rated-w 0.25
+
+# 3. 精确计算 NTC 比较器迟滞窗口与 ADC 并联偏置
+python3 scripts/hw_calc.py ntc-hys --r-ref-top 20000 --r-ref-bot 4700 --r-ser 4700 --r-hys 196000
+
+# 4. 校验 ERC 与 Protel2 网表（0 错误 / 0 单引脚网络）
+python3 scripts/verify_netlist_erc.py step5a_result.json --check-nets +24V_BUS,GND,AGND
+
+# 5. 自动拆分本地库存 vs 立创商城采购清单
+python3 scripts/split_inventory_bom.py --bom BOM.csv --inventory 芯片汇总.xlsx --out 采购对照清单.md
+
+# 6. 生成交互式 HTML PCB 预布局与自动碰撞报告
+python3 scripts/pcb_prelayout_viewer.py --spec layout.json --out prelayout.html
+```
+
+---
+
+## 参考与致谢
+
+本技能的工程规范与审核清单综合了实际项目打磨经验以及以下优秀开源社区资源的设计理念：
+- [`easyeda/easyeda-cli-skill`](https://github.com/easyeda/easyeda-cli-skill)（嘉立创 EDA 专业版官方 CLI 驱动规范）
+- [`azonenberg/pcb-checklist`](https://github.com/azonenberg/pcb-checklist)（工业级 Schematic & Layout Sign-off 清单）
+- 开源 AI 硬件技能实践（证据驱动 Datasheet 审查、确定性工程计算、HTML 预布局验证与嘉立创 2/4 层 DFM 标准）
+
+## License
+
+[MIT License](./LICENSE)

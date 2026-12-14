@@ -36,18 +36,23 @@ suny-jlceda-pro/
 │   ├── jlcpcb-dfm-stackup.md             # 嘉立创 2/4 层层叠（7628/3313）、阻抗与 SMT/DFM 红线
 │   ├── schematic-audit-checklist.md      # 原理图证据驱动 P0/P1 独立审核清单
 │   └── pcb-layout-emi-checklist.md       # PCB 功率/混合信号/EMI/安规/DFT/DFA 签收清单
-└── scripts/
-    ├── lceda_runner.py                   # 跨平台统一 CLI 编排器（建工程/画图/持久化验证/导出/PCB回写）
-    ├── sch_hybrid_engine.js              # 嘉立创 v4.1.x 原理图声明式混合写盘引擎（支持符号引脚引用）
-    ├── sch_export_erc_bom.js             # ERC + Protel2 网表 + BOM 导出脚本
-    ├── sch_export_png.js                 # 分页高清 PNG 导出脚本（规避 8MB 上限）
-    ├── pcb_apply_prelayout.js            # HTML 预布局 JSON 自动回写嘉立创 PCB（板框/螺孔/Mark/禁布/器件）
-    ├── hw_calc.py                        # 确定性硬件工程计算器（8 个子命令）
-    ├── verify_netlist_erc.py             # ERC + Protel2 零单引脚门禁校验
-    ├── split_inventory_bom.py            # 库存出库 vs 立创采购单自动拆分
-    └── pcb_prelayout_viewer.py           # 交互式 HTML5/SVG PCB 预布局与碰撞检测
+├── scripts/
+│   ├── lceda_runner.py                   # 跨平台统一 CLI 编排器（建工程/画图/持久化验证/导出/PCB回写）
+│   ├── sch_hybrid_engine.js              # 嘉立创 v4.1.x 原理图声明式混合写盘引擎（支持符号引脚引用）
+│   ├── sch_export_erc_bom.js             # ERC + Protel2 网表 + BOM 导出脚本
+│   ├── sch_export_png.js                 # 分页高清 PNG 导出脚本（规避 8MB 上限）
+│   ├── pcb_apply_prelayout.js            # HTML 预布局 JSON 自动回写嘉立创 PCB（板框/螺孔/Mark/禁布/器件）
+│   ├── hw_calc.py                        # 确定性硬件工程计算器（8 个子命令）
+│   ├── verify_netlist_erc.py             # ERC + Protel2 零单引脚门禁校验
+│   ├── split_inventory_bom.py            # 库存出库 vs 立创采购单自动拆分
+│   └── pcb_prelayout_viewer.py           # 交互式 HTML5/SVG PCB 预布局与碰撞检测
+├── examples/
+│   ├── README.md                         # 3 套可一键复现端到端测试案例总览
+│   ├── case1_typec_3v3_miniboard/        # Case 1: Type-C 5V->3.3V 快速入门全闭环（含 V4.1.128 实机产物）
+│   ├── case2_fault_injection_suite/      # Case 2: E-01~E-05 异常故障注入与自动拦截测试套件
+│   └── case3_industrial_24v_thermal_ctrl/# Case 3: 工业 24V 四层温控参考板（脱敏开源版）
 └── tests/
-    └── test_tools.py                     # 自动化正常 + 异常故障注入单元测试套件
+    └── test_tools.py                     # 自动化单元测试 + 3 套 examples 端到端回归套件
 ```
 
 ---
@@ -93,14 +98,18 @@ python3 scripts/split_inventory_bom.py --bom BOM.csv --inventory 芯片汇总.xl
 # 6. 生成交互式 HTML PCB 预布局与自动碰撞报告
 python3 scripts/pcb_prelayout_viewer.py --spec layout.json --out prelayout.html
 
-# 7. 运行本地自动化单元测试（覆盖全部正常 + 4 类异常故障注入场景）
-python3 tests/test_tools.py
+# 7. 运行全部自动化单测 + 3 套 examples 端到端回归（零依赖，3 秒完成）
+python3 tests/test_tools.py -v
 
-# 8. 一键端到端驱动嘉立创 EDA（探测 / 建工程 / 混合画图+持久化验证 / 导出门禁 / PCB 回写）
+# 8. 单独运行 Case 2 五类故障注入测试套件 & Case 3 工业四层参考板验证
+python3 examples/case2_fault_injection_suite/run_fault_suite.py
+python3 examples/case3_industrial_24v_thermal_ctrl/run_case3_verify.py --out-dir /tmp/case3_out
+
+# 9. 一键端到端驱动嘉立创 EDA（探测 / 建工程 / 混合画图+持久化验证 / 导出门禁 / PCB 回写）
 python3 scripts/lceda_runner.py detect
-python3 scripts/lceda_runner.py draw-sch --project-id <UUID> --spec sch_spec.json --verify-persistence
-python3 scripts/lceda_runner.py export-verify --project-id <UUID> --out-dir ./out --prefix Demo
-python3 scripts/lceda_runner.py apply-pcb --project-id <UUID> --spec layout.json --out-dir ./out --import-changes --clear-outline --clear-regions
+python3 scripts/lceda_runner.py draw-sch --project-id <UUID> --spec examples/case1_typec_3v3_miniboard/sch_spec.json --verify-persistence
+python3 scripts/lceda_runner.py export-verify --project-id <UUID> --out-dir ./out --prefix Case1
+python3 scripts/lceda_runner.py apply-pcb --project-id <UUID> --spec examples/case1_typec_3v3_miniboard/pcb_layout.json --out-dir ./out --import-changes --clear-outline --clear-regions
 ```
 
 ---
@@ -108,6 +117,7 @@ python3 scripts/lceda_runner.py apply-pcb --project-id <UUID> --spec layout.json
 ## 目标验收与评审复现
 
 - 完整量化目标、正常/异常验收标准与多模型兼容性验证矩阵见：[`ACCEPTANCE.md`](./ACCEPTANCE.md)。
+- 3 套开箱即用的脱敏测试案例（快速入门板 / 5 类故障注入拦截套件 / 工业四层参考板）见：[`examples/README.md`](./examples/README.md)。
 - 本仓库按功能模块持续迭代提交（`M1` 规范与确定性工具箱 → `M2` 混合写盘引擎与 PCB 预布局回写 → `M3` 3 个可一键复现的脱敏测试案例 `examples/` → `M4` 多厂商大模型横评 `benchmarks/` 与实操演示视频）。
 
 ## 参考与致谢

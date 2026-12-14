@@ -195,5 +195,40 @@ class TestPcbPrelayoutViewer(unittest.TestCase):
             self.assertIn('BLOCKED: Pre-layout collision check failed!', runner_gate.stderr)
 
 
+class TestExamplesEndToEnd(unittest.TestCase):
+    def test_case1_offline_verification(self):
+        c1 = os.path.join(ROOT, 'examples', 'case1_typec_3v3_miniboard')
+        erc = run_py('verify_netlist_erc.py', [
+            os.path.join(c1, 'expected', 'erc_netlist.json'),
+            '--check-nets', 'USB_VBUS,+3.3V,GND,USB_DP,USB_DN'
+        ])
+        self.assertEqual(erc.returncode, 0, erc.stdout + erc.stderr)
+        self.assertIn('PASS: 0 fatal/error, 0 electrical warnings, 0 single-pin nets.', erc.stdout)
+
+        with tempfile.TemporaryDirectory() as td:
+            html_out = os.path.join(td, 'case1_preview.html')
+            pcb = run_py('pcb_prelayout_viewer.py', [
+                '--spec', os.path.join(c1, 'pcb_layout.json'),
+                '--out', html_out
+            ])
+            self.assertEqual(pcb.returncode, 0, pcb.stdout + pcb.stderr)
+            self.assertIn('12 components, 0 issues', pcb.stdout)
+
+    def test_case2_fault_injection_suite(self):
+        script = os.path.join(ROOT, 'examples', 'case2_fault_injection_suite', 'run_fault_suite.py')
+        res = subprocess.run([sys.executable, script], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn('ALL 5/5 FAULT-INJECTION SCENARIOS VERIFIED', res.stdout)
+
+    def test_case3_industrial_reference_board(self):
+        script = os.path.join(ROOT, 'examples', 'case3_industrial_24v_thermal_ctrl', 'run_case3_verify.py')
+        with tempfile.TemporaryDirectory() as td:
+            res = subprocess.run([sys.executable, script, '--out-dir', td], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn('OVERALL CASE 3 RESULT: ALL 3 STAGES PASSED', res.stdout)
+            self.assertTrue(os.path.exists(os.path.join(td, 'bom_split_report.md')))
+            self.assertTrue(os.path.exists(os.path.join(td, 'pcb_4layer_prelayout.html')))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

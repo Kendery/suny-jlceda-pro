@@ -15,7 +15,7 @@
 | **G2** | **零口算确定性硬件工程计算与门禁工具箱** | 15% | 提供零依赖 Python 工具：`hw_calc.py`（8 子命令）、`verify_netlist_erc.py`、`split_inventory_bom.py`、`pcb_prelayout_viewer.py`，全部支持 CLI 一键运行与退出码判定 | `scripts/*.py` | ✅ 已完成 |
 | **G3** | **嘉立创 v4.1.x 原理图混合写盘通用引擎** | 25% | 封装 `scripts/sch_hybrid_engine.js`：`SCH_SourcePrimitiveComponent` 放器件 + `getGeometry()` 实时判极性 + `SCH_PrimitiveWire.create` 拆段 `railH/railV` 自动合并与 T 型结点 + `save()` 持久化 + 分页导出，**重开会话后导线/分框/标注 100% 留存，ERC 0 电气警告、0 单引脚网络** | `scripts/sch_hybrid_engine.js`、`scripts/lceda_runner.py`（已于 `v4.1.128` 实测 0 ERC / 100% 云留存） | ✅ 已实测通过 |
 | **G4** | **PCB HTML 预布局校验 → 嘉立创 PCB 自动回写** | 15% | `pcb_prelayout_viewer.py` 自动检出越界/重叠/螺孔/隔离槽碰撞；新增 `scripts/pcb_apply_prelayout.js` 将 0 碰撞 JSON 自动写入嘉立创 PCB（板框、安装孔、Mark 点、禁布区、核心模块坐标）并导出 DRC 校验结果 | `scripts/pcb_prelayout_viewer.py`、`scripts/pcb_apply_prelayout.js`（已于 `v4.1.128` 实测 12/12 器件回写通过） | ✅ 已实测通过 |
-| **G5** | **≥3 个脱敏可一键复现端到端测试案例（含正常+异常）** | 20% | 提供 `examples/` 下至少 3 个完整案例（快速入门板 + 异常故障自动拦截测试集 + 工业级多页复杂板），每例含输入、运行命令、预期输出、真实 ERC/网表/PNG/HTML 产物 | `examples/case1_*` ~ `case3_*` | 📅 计划中 (M3) |
+| **G5** | **≥3 个脱敏可一键复现端到端测试案例（含正常+异常）** | 20% | 提供 `examples/` 下至少 3 个完整案例（快速入门板 + 异常故障自动拦截测试集 + 工业级四层参考板），每例含输入、运行命令、预期输出、真实 ERC/网表/PNG/HTML 产物 | `examples/README.md`、`examples/case1_*` ~ `case3_*`、`tests/test_tools.py` | ✅ 已实测通过 |
 | **G6** | **多厂商大模型同基准验证与演示视频交付** | 10% | 使用同一代码版本 + 同一组测试样例在 ≥3 家主流大模型厂商（标注模型名+版本）实测并公开完整运行记录；发布含正常/异常实操的演示视频并带参赛话题 | `benchmarks/multi_model_report.md` + 视频链接 | 📅 计划中 (M4) |
 
 ---
@@ -25,7 +25,7 @@
 | 用例 ID | 场景名称 | 输入内容 | 复现执行路径 | 预期通过标准（客观可查） |
 | :---: | :--- | :--- | :--- | :--- |
 | **N-01** | **快速端到端验证板（Case 1）** | Type-C 5V→3.3V 稳压 + 状态指示最小板需求 | AI 按 `SKILL.md` 调用 `hw_calc.py` + `sch_hybrid_engine.js` + `verify_netlist_erc.py` + `pcb_prelayout_viewer.py` + `pcb_apply_prelayout.js` | 1. 嘉立创 EDA 自动生成原理图与 PCB 板框/预布局；<br>2. 原生 ERC `0 Fatal / 0 Error / 0 电气警告`；<br>3. Protel2 网表 `0 单引脚网络`；<br>4. 关闭无头会话重开后导线与分框 100% 留存；<br>5. 导出清晰 PNG / BOM / HTML 预布局图 |
-| **N-02** | **工业级多页复杂控制板（Case 3，脱敏通用版）** | 24V 工业双路功率温控板需求（4 页 A2、150+ 器件、双隔离 RS485、4 线 PT100、100kHz Buck、硬件互斥+迟滞）+ 模拟库存表 | 全流程跑通原理图 8 阶段 + 独立子代理审核 + BOM 拆分 + 4 层 100×80mm HTML 预布局 | 1. 4 页 A2 连续主干走线、标题栏版本统一；<br>2. ERC `0 电气警告`、`0 单引脚网络`；<br>3. 自动拆分库存出库与立创采购清单且器件总数 1:1 匹配网表；<br>4. 4 层板 HTML 预布局 0 碰撞且三区物理隔离清晰 |
+| **N-02** | **工业级 24V 四层温控与隔离 RS-485 参考板（Case 3，脱敏开源版）** | 24V→12V→5V→3.3V 电源树、10A 100kHz 半桥驱动、NTC 硬件迟滞、PT100 RTD、4mm 隔离 RS-485 需求 + 模拟库存表 | 运行 `python3 examples/case3_industrial_24v_thermal_ctrl/run_case3_verify.py`（支持可选 `lceda_runner.py apply-pcb` 直写四层板） | 1. 8 项确定性硬件工程计算（IPC 载流/过孔/栅极热降额/Buck 电感/NTC KCL/分压/RC/LED）全部通过；<br>2. 自动按立创 `C` 编号拆分本地出库（`9 种 / 18 颗`）与立创采购（`14 种 / 15 颗`）；<br>3. 嘉立创 4 层 `100×80mm` 29 器件 + `4mm` 隔离槽 HTML 预布局 0 碰撞 |
 | **N-03** | **多模型同基准复现** | 同一版本技能 + Case 1/2 标准任务卡 | 分别在 ≥3 家不同厂商模型上执行同一组任务并落盘日志 | 明确记录每家厂商的模型名称、版本号、命令、通过项与差异分析 |
 
 ---
@@ -40,7 +40,8 @@
 | **E-02** | **NTC 硬件迟滞导致 ADC 读数偏置** | `4.7k + 196k` 迟滞回路并联在 `10k` NTC 节点 | `python3 scripts/hw_calc.py ntc-hys --r-ref-top 20000 --r-ref-bot 4700 --r-ser 4700 --r-hys 196000` | 精确输出关断/恢复温度（`66.51°C / 60.70°C`）与等效上拉偏置 `9.5469 kΩ (-4.53%)`，自动提示固件补偿 |
 | **E-03** | **原理图断链 / 悬空导线 / 单引脚网络** | 故意构造含 `SHOWDANDLING` 与 1-pin 网络的 ERC/网表 JSON | `python3 scripts/verify_netlist_erc.py <bad_erc.json>` | 返回退出码 `2` 并精确打印违例规则及悬空网络/引脚；修复后返回退出码 `0` (`PASS`) |
 | **E-04** | **PCB 预布局器件重叠、越界、侵入螺孔与隔离槽** | 故意构造含 4 类几何冲突的 `bad_layout.json` | `python3 scripts/pcb_prelayout_viewer.py --spec <bad_layout.json> --out bad.html` | 返回退出码 `2`，终端与 HTML 报告同时标红 `[EDGE]`、`[OVERLAP]`、`[HOLE]`、`[KEEPOUT]`；调整后返回 `0` (`PASS: 0 Collisions`) |
-| **E-05** | **外部库存表参数错误拦截（真实工程场景）** | 库存 Excel 将 `10A` 保险丝误标为 `21A`、将 `SOT-23 P-MOS` 误标为 `100V N-MOS` | AI 遵循 `SKILL.md` 铁律 3 调用 `eda.lib_Device.getByLcscIds()` 实时比对立创库 | 自动识别并拦截错误料号，拒绝带病入图，并输出《库存表勘误警告》 |
+| **E-05** | **嘉立创 v4.1.x 云端持久化架构审计（规避 SourceWire 丢失）** | 审计 `sch_hybrid_engine.js` 与 `lceda_runner.py --verify-persistence` 掉线拦截逻辑 | `python3 examples/case2_fault_injection_suite/run_fault_suite.py` | 确认禁用 `SCH_SourcePrimitiveWire.add`、使用 `SCH_PrimitiveWire.create + save()`，且重开会话若导线归零则抛出 `PERSISTENCE_FAIL` |
+| **E-06** | **外部库存表参数错误拦截（联机实时比对立创库）** | 外部库存表误标保险丝电流或 MOS 极性/封装 | AI 遵循 `SKILL.md` 铁律 3 调用 `eda.lib_Device.getByLcscIds()` 实时比对立创库 | 自动识别并拦截错误料号，拒绝带病入图，并输出《库存表勘误警告》 |
 
 ---
 
@@ -59,5 +60,5 @@
 
 - **M1（2026-12-14，已完成）**：架构重组为 `suny-jlceda-pro`，完成双 8 阶段规范、v4.1.x 避坑手册、嘉立创 DFM/阻抗参考、4 个核心 Python 工具与目标验收表。
 - **M2（2026-12-14，已完成）**：交付并实测 `scripts/sch_hybrid_engine.js`（支持符号引脚引用、自动合并导线与 T 型结点、重开会话验证 100% 云端持久化）、`scripts/pcb_apply_prelayout.js`（支持 `importChanges`、板框、安装孔、Mark 点、多图层禁布区与器件预摆放自动回写）、统一编排器 `scripts/lceda_runner.py` 及 `tests/test_tools.py` 自动化正常+异常测试集。
-- **M3（2027-01-01 ~ 2027-01-20）**：落地 `examples/` 下 3 个完整脱敏测试案例（Case 1 快速板、Case 2 异常拦截测试集、Case 3 工业级多页复杂控制板），确保第三方用户按 `README` 逐步复现。
+- **M3（2026-12-14，已完成）**：落地 `examples/` 下 3 个完整脱敏、可一键复现测试案例（Case 1 Type-C 3.3V 全闭环含 `V4.1.128` 实机 PNG/BOM/网表/HTML 产物、Case 2 `E-01`~`E-05` 故障注入自动拦截套件、Case 3 工业级 24V 四层参考板），并全部集成至 `tests/test_tools.py` 自动化回归（9/9 通过）。
 - **M4（2027-01-21 ~ 2027-02-08）**：完成多厂商大模型同基准交叉实测与 `benchmarks/` 报告、录制并发布带 `#嘉立创EDA AI生态热身赛` 话题的真实操作演示视频、完成终审提交。

@@ -1,5 +1,7 @@
 # SunY JLCEDA Pro (`suny-jlceda-pro`)
 
+> `#嘉立创EDA AI生态热身赛`（AI Agent 赛道 · Agent Skill / Workflow）
+>
 > Production-grade AI Agent Skill for **JLCEDA Pro / EasyEDA Pro (嘉立创EDA专业版)** — End-to-End Schematic (8 Stages) → Deterministic Hardware Math → PCB Layout & HTML Pre-Layout (8 Stages) → JLCPCB DFM / SMT Release.
 
 一套面向 **嘉立创 EDA 专业版（JLCEDA Pro / EasyEDA Pro）** 的**生产级 AI 硬件工程总控技能（Skill）**，与官方底层 CLI 驱动技能 [`easyeda-cli-skill`](https://github.com/easyeda/easyeda-cli-skill) 配套协同，解决 AI 画板常见的“盲画乱连、云端丢线、口算出错、文字重叠、脱离嘉立创工艺”等实战痛点。
@@ -26,6 +28,7 @@
 ```text
 suny-jlceda-pro/
 ├── SKILL.md                              # 总控入口：六条铁律 + 按需路由表
+├── ACCEPTANCE.md                         # 赛事目标验收表（正常/异常场景量化标准与多模型验证矩阵）
 ├── references/
 │   ├── schematic-workflow.md             # 原理图 8 阶段设计、绘图与验收规范
 │   ├── pcb-workflow.md                   # PCB 8 阶段布局布线与投产规范
@@ -85,6 +88,11 @@ python3 scripts/pcb_prelayout_viewer.py --spec layout.json --out prelayout.html
 ```
 
 ---
+
+## 目标验收与评审复现
+
+- 完整量化目标、正常/异常验收标准与多模型兼容性验证矩阵见：[`ACCEPTANCE.md`](./ACCEPTANCE.md)。
+- 本仓库按功能模块持续迭代提交（`M1` 规范与确定性工具箱 → `M2` 混合写盘引擎与 PCB 预布局回写 → `M3` 3 个可一键复现的脱敏测试案例 `examples/` → `M4` 多厂商大模型横评 `benchmarks/` 与实操演示视频）。
 
 ## 参考与致谢
 

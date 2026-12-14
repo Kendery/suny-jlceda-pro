@@ -16,7 +16,7 @@
 | **G3** | **嘉立创 v4.1.x 原理图混合写盘通用引擎** | 25% | 封装 `scripts/sch_hybrid_engine.js`：`SCH_SourcePrimitiveComponent` 放器件 + `getGeometry()` 实时判极性 + `SCH_PrimitiveWire.create` 拆段 `railH/railV` 自动合并与 T 型结点 + `save()` 持久化 + 分页导出，**重开会话后导线/分框/标注 100% 留存，ERC 0 电气警告、0 单引脚网络** | `scripts/sch_hybrid_engine.js`、`scripts/lceda_runner.py`（已于 `v4.1.128` 实测 0 ERC / 100% 云留存） | ✅ 已实测通过 |
 | **G4** | **PCB HTML 预布局校验 → 嘉立创 PCB 自动回写** | 15% | `pcb_prelayout_viewer.py` 自动检出越界/重叠/螺孔/隔离槽碰撞；新增 `scripts/pcb_apply_prelayout.js` 将 0 碰撞 JSON 自动写入嘉立创 PCB（板框、安装孔、Mark 点、禁布区、核心模块坐标）并导出 DRC 校验结果 | `scripts/pcb_prelayout_viewer.py`、`scripts/pcb_apply_prelayout.js`（已于 `v4.1.128` 实测 12/12 器件回写通过） | ✅ 已实测通过 |
 | **G5** | **≥3 个脱敏可一键复现端到端测试案例（含正常+异常）** | 20% | 提供 `examples/` 下至少 3 个完整案例（快速入门板 + 异常故障自动拦截测试集 + 工业级四层参考板），每例含输入、运行命令、预期输出、真实 ERC/网表/PNG/HTML 产物 | `examples/README.md`、`examples/case1_*` ~ `case3_*`、`tests/test_tools.py` | ✅ 已实测通过 |
-| **G6** | **多厂商大模型同基准验证与演示视频交付** | 10% | 使用同一代码版本 + 同一组测试样例在 ≥3 家主流大模型厂商（标注模型名+版本）实测并公开完整运行记录；发布含正常/异常实操的演示视频并带参赛话题 | `benchmarks/multi_model_report.md` + 视频链接 | 📅 计划中 (M4) |
+| **G6** | **多厂商大模型同基准验证与演示视频交付** | 10% | 使用同一代码版本 + 同一组测试样例在 ≥3 家主流大模型厂商（标注模型名+版本）实测并公开完整运行记录；发布含正常/异常实操的演示视频并带参赛话题 | `benchmarks/multi_model_report.md`、`benchmarks/runs/*.json` + 视频链接 | 🔄 进行中 (基线已归档，待扩展多厂商与视频) |
 
 ---
 
@@ -51,8 +51,8 @@
 
 | 厂商 | 模型名称及版本 | 宿主平台 | 验证版本 | 通过测试样例 | 运行记录路径 |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| Google | Gemini（Antigravity 实测基线） | Google Antigravity | `v1.0` | `hw_calc` / `verify_netlist_erc` / `split_inventory_bom` / `pcb_prelayout_viewer` + 221 器件实板 | 待归档至 `benchmarks/` |
-| *(待扩展)* | DeepSeek / Claude / GPT / Qwen / Kimi 等 | Claude Code / Codex / Trae / 嘉立创 Agent | `v2.0` | 同组 Case 1 / Case 2 / Case 3 | `benchmarks/` |
+| **Google** | **Gemini (Antigravity Runtime)** | Google Antigravity | `09c4efe` | `T1`~`T4` 全通过（Case 1 真机 `V4.1.128` 闭环 + Case 2 `E-01`~`E-05` + Case 3 4L 工业参考板 + 9/9 单测） | [`benchmarks/runs/google_gemini_antigravity.json`](./benchmarks/runs/google_gemini_antigravity.json) |
+| *(待扩展)* | DeepSeek / Qwen / Claude / GPT / Kimi | Claude Code / Cursor / Codex / Trae / 嘉立创 Agent | 同版本 | 同组 `T1`~`T4` 任务卡（[`benchmarks/benchmark_prompts.md`](./benchmarks/benchmark_prompts.md)） | [`benchmarks/multi_model_report.md`](./benchmarks/multi_model_report.md) |
 
 ---
 
@@ -61,4 +61,4 @@
 - **M1（2026-12-14，已完成）**：架构重组为 `suny-jlceda-pro`，完成双 8 阶段规范、v4.1.x 避坑手册、嘉立创 DFM/阻抗参考、4 个核心 Python 工具与目标验收表。
 - **M2（2026-12-14，已完成）**：交付并实测 `scripts/sch_hybrid_engine.js`（支持符号引脚引用、自动合并导线与 T 型结点、重开会话验证 100% 云端持久化）、`scripts/pcb_apply_prelayout.js`（支持 `importChanges`、板框、安装孔、Mark 点、多图层禁布区与器件预摆放自动回写）、统一编排器 `scripts/lceda_runner.py` 及 `tests/test_tools.py` 自动化正常+异常测试集。
 - **M3（2026-12-14，已完成）**：落地 `examples/` 下 3 个完整脱敏、可一键复现测试案例（Case 1 Type-C 3.3V 全闭环含 `V4.1.128` 实机 PNG/BOM/网表/HTML 产物、Case 2 `E-01`~`E-05` 故障注入自动拦截套件、Case 3 工业级 24V 四层参考板），并全部集成至 `tests/test_tools.py` 自动化回归（9/9 通过）。
-- **M4（2027-01-21 ~ 2027-02-08）**：完成多厂商大模型同基准交叉实测与 `benchmarks/` 报告、录制并发布带 `#嘉立创EDA AI生态热身赛` 话题的真实操作演示视频、完成终审提交。
+- **M4（2026-12-14 ~ 2027-02-08，进行中）**：已落地 `benchmarks/` 跨厂商大模型同基准评测框架、标准任务卡（`T1`~`T4`）、自动化采集脚本与 **Google Gemini（Antigravity）** 实测基线归档；后续陆续补充其他厂商同版本交叉验证日志，并录制发布带 `#嘉立创EDA AI生态热身赛` 话题的真实操作演示视频完成终审提交。

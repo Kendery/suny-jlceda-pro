@@ -51,6 +51,12 @@ suny-jlceda-pro/
 │   ├── case1_typec_3v3_miniboard/        # Case 1: Type-C 5V->3.3V 快速入门全闭环（含 V4.1.128 实机产物）
 │   ├── case2_fault_injection_suite/      # Case 2: E-01~E-05 异常故障注入与自动拦截测试套件
 │   └── case3_industrial_24v_thermal_ctrl/# Case 3: 工业 24V 四层温控参考板（脱敏开源版）
+├── benchmarks/
+│   ├── README.md                         # 多厂商大模型同基准评测协议与参与指南
+│   ├── benchmark_prompts.md              # 统一标准提示词任务卡（T1 ~ T4）
+│   ├── run_baseline_capture.py           # 一键自动化采集与隐私脱敏 JSON 证据生成脚本
+│   ├── multi_model_report.md             # 多厂商大模型横向实测汇总报告
+│   └── runs/                             # 各厂商原始机器实测 JSON 留痕（已含 Google Gemini 基线）
 └── tests/
     └── test_tools.py                     # 自动化单元测试 + 3 套 examples 端到端回归套件
 ```
@@ -118,7 +124,8 @@ python3 scripts/lceda_runner.py apply-pcb --project-id <UUID> --spec examples/ca
 
 - 完整量化目标、正常/异常验收标准与多模型兼容性验证矩阵见：[`ACCEPTANCE.md`](./ACCEPTANCE.md)。
 - 3 套开箱即用的脱敏测试案例（快速入门板 / 5 类故障注入拦截套件 / 工业四层参考板）见：[`examples/README.md`](./examples/README.md)。
-- 本仓库按功能模块持续迭代提交（`M1` 规范与确定性工具箱 → `M2` 混合写盘引擎与 PCB 预布局回写 → `M3` 3 个可一键复现的脱敏测试案例 `examples/` → `M4` 多厂商大模型横评 `benchmarks/` 与实操演示视频）。
+- 跨厂商大模型同基准评测任务卡与机器采集报告见：[`benchmarks/multi_model_report.md`](./benchmarks/multi_model_report.md)。
+- 本仓库按功能模块持续迭代提交（`M1` 规范与确定性工具箱 → `M2` 混合写盘引擎与 PCB 预布局回写 → `M3` 3 个可一键复现的脱敏测试案例 `examples/` → `M4` 多厂商大模型同基准评测 `benchmarks/` 与实操演示视频）。
 
 ## 参考与致谢
 

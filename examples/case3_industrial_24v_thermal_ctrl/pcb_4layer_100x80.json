@@ -1,0 +1,67 @@
+{
+  "title": "Case 3 Industrial 24V Dual-Channel Thermal Control Board — 4L JLC04161H-3313 (100x80mm)",
+  "width_mm": 100,
+  "height_mm": 80,
+  "corner_radius_mm": 3.0,
+  "edge_clearance_mm": 1.5,
+  "mounting_holes": [
+    { "name": "H1", "x": 4.5,  "y": 4.5,  "drill": 3.2, "keepout": 7.0, "plated": false },
+    { "name": "H2", "x": 95.5, "y": 4.5,  "drill": 3.2, "keepout": 7.0, "plated": false },
+    { "name": "H3", "x": 4.5,  "y": 75.5, "drill": 3.2, "keepout": 7.0, "plated": false },
+    { "name": "H4", "x": 95.5, "y": 75.5, "drill": 3.2, "keepout": 7.0, "plated": false }
+  ],
+  "fiducials": [
+    { "name": "FID1", "x": 11.0, "y": 5.0,  "pad_mm": 1.0, "layer": "top" },
+    { "name": "FID2", "x": 89.0, "y": 5.0,  "pad_mm": 1.0, "layer": "top" },
+    { "name": "FID3", "x": 11.0, "y": 75.0, "pad_mm": 1.0, "layer": "top" }
+  ],
+  "zones": [
+    { "name": "1. 24V->12V->5V->3.3V Power Tree", "x": 2,  "y": 10, "w": 38, "h": 32, "color": "#fef3c7", "stroke": "#d97706" },
+    { "name": "2. 10A 100kHz Power Stage & NTC OT", "x": 2,  "y": 44, "w": 38, "h": 27, "color": "#fee2e2", "stroke": "#dc2626" },
+    { "name": "3. MCU, PT100 RTD Analog & USB-C",   "x": 43, "y": 10, "w": 28, "h": 61, "color": "#dbeafe", "stroke": "#2563eb" },
+    { "name": "4. Isolated RS-485 Field Bus",       "x": 79, "y": 10, "w": 19, "h": 61, "color": "#dcfce7", "stroke": "#16a34a" }
+  ],
+  "keepouts": [
+    { "name": "4mm Multi-Layer RS-485 Isolation Moat", "x": 73, "y": 8, "w": 4, "h": 64 }
+  ],
+  "components": [
+    { "ref": "J1",   "desc": "XT30 24V IN",      "x": 8.5,  "y": 17.0, "w": 10.0, "h": 10.0, "rot": 0,   "layer": "top" },
+    { "ref": "F1",   "desc": "15A Input Fuse",   "x": 19.0, "y": 17.0, "w": 6.0,  "h": 4.0,  "rot": 0,   "layer": "top" },
+    { "ref": "D1",   "desc": "SMBJ28A TVS",      "x": 19.0, "y": 23.0, "w": 5.0,  "h": 4.0,  "rot": 0,   "layer": "top" },
+    { "ref": "U1",   "desc": "24V->12V Buck",    "x": 28.0, "y": 18.0, "w": 6.0,  "h": 6.0,  "rot": 0,   "layer": "top" },
+    { "ref": "L1",   "desc": "22uH 3.5A Ind",    "x": 35.5, "y": 18.0, "w": 7.0,  "h": 7.0,  "rot": 0,   "layer": "top" },
+    { "ref": "C1",   "desc": "100uF 35V Bulk",   "x": 9.0,  "y": 31.0, "w": 8.0,  "h": 8.0,  "rot": 0,   "layer": "top" },
+    { "ref": "U2",   "desc": "12V->5V Buck",     "x": 20.0, "y": 32.0, "w": 5.0,  "h": 5.0,  "rot": 0,   "layer": "top" },
+    { "ref": "L2",   "desc": "10uH 3A Ind",      "x": 27.5, "y": 32.0, "w": 6.0,  "h": 6.0,  "rot": 0,   "layer": "top" },
+    { "ref": "U3",   "desc": "RT9193-3.3 LDO",   "x": 36.0, "y": 32.0, "w": 4.0,  "h": 4.0,  "rot": 0,   "layer": "top" },
+
+    { "ref": "J2",   "desc": "10A Load 2P Out",  "x": 9.0,  "y": 62.0, "w": 11.0, "h": 10.0, "rot": 0,   "layer": "top" },
+    { "ref": "L3",   "desc": "10uH 15A Ind",     "x": 22.0, "y": 62.0, "w": 11.0, "h": 11.0, "rot": 0,   "layer": "top" },
+    { "ref": "Q1",   "desc": "HS MOS PDFN5x6",   "x": 12.0, "y": 50.0, "w": 6.0,  "h": 6.0,  "rot": 0,   "layer": "top" },
+    { "ref": "Q2",   "desc": "LS MOS PDFN5x6",   "x": 20.0, "y": 50.0, "w": 6.0,  "h": 6.0,  "rot": 0,   "layer": "top" },
+    { "ref": "U4",   "desc": "EG2104 Gate Drv",  "x": 29.0, "y": 50.0, "w": 6.0,  "h": 6.0,  "rot": 0,   "layer": "top" },
+    { "ref": "RG1",  "desc": "1206 5.1R Gate",   "x": 35.5, "y": 48.0, "w": 4.0,  "h": 2.5,  "rot": 0,   "layer": "top" },
+    { "ref": "RG2",  "desc": "1206 5.1R Gate",   "x": 35.5, "y": 52.0, "w": 4.0,  "h": 2.5,  "rot": 0,   "layer": "top" },
+    { "ref": "U5",   "desc": "LM393 NTC OT",     "x": 34.0, "y": 62.0, "w": 5.0,  "h": 5.0,  "rot": 0,   "layer": "top" },
+
+    { "ref": "J3",   "desc": "TYPE-C Debug",     "x": 56.0, "y": 14.5, "w": 9.0,  "h": 9.0,  "rot": 0,   "layer": "top" },
+    { "ref": "U6",   "desc": "USBLC6-2SC6 ESD",  "x": 64.5, "y": 15.0, "w": 3.5,  "h": 3.5,  "rot": 0,   "layer": "top" },
+    { "ref": "J4",   "desc": "SWD 4P Header",    "x": 56.0, "y": 23.0, "w": 10.0, "h": 3.5,  "rot": 0,   "layer": "top" },
+    { "ref": "Y1",   "desc": "8MHz XTAL",        "x": 47.0, "y": 34.0, "w": 4.0,  "h": 3.0,  "rot": 0,   "layer": "top" },
+    { "ref": "U7",   "desc": "STM32G431 MCU",    "x": 56.0, "y": 34.0, "w": 10.0, "h": 10.0, "rot": 0,   "layer": "top" },
+    { "ref": "U8",   "desc": "MAX31865 RTD",     "x": 56.0, "y": 52.0, "w": 8.0,  "h": 7.0,  "rot": 0,   "layer": "top" },
+    { "ref": "RREF", "desc": "430R 0.1% Ref",    "x": 64.5, "y": 52.0, "w": 3.0,  "h": 2.0,  "rot": 0,   "layer": "top" },
+    { "ref": "J5",   "desc": "PT100 4-Wire",     "x": 56.0, "y": 65.0, "w": 15.0, "h": 8.0,  "rot": 0,   "layer": "top" },
+
+    { "ref": "U9",   "desc": "B0505S Iso DCDC",  "x": 83.0, "y": 25.0, "w": 8.0,  "h": 10.0, "rot": 0,   "layer": "top" },
+    { "ref": "U10",  "desc": "SIT3088 RS485",    "x": 83.5, "y": 42.0, "w": 6.0,  "h": 6.0,  "rot": 0,   "layer": "top" },
+    { "ref": "D2",   "desc": "SM712 RS485 TVS",  "x": 83.5, "y": 52.0, "w": 4.0,  "h": 4.0,  "rot": 0,   "layer": "top" },
+    { "ref": "J6",   "desc": "RS485 3P Term",    "x": 92.5, "y": 42.0, "w": 10.0, "h": 12.0, "rot": 0,   "layer": "top" }
+  ],
+  "routes": [
+    { "name": "24V_10A_BUS", "width_mm": 3.5, "color": "#dc2626", "points": [[8.5,17],[19,17],[9,31],[12,50],[22,62],[9,62]] },
+    { "name": "12V_GATE",    "width_mm": 0.8, "color": "#d97706", "points": [[35.5,18],[20,32],[29,50]] },
+    { "name": "3V3_LOGIC",   "width_mm": 0.5, "color": "#2563eb", "points": [[36,32],[56,34],[56,52]] },
+    { "name": "RS485_DIFF",  "width_mm": 0.3, "color": "#16a34a", "points": [[83.5,42],[83.5,52],[92.5,42]] }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "title": "Case 2 Fixed Layout (E-04) — 0 Collisions Verified",
+  "width_mm": 60,
+  "height_mm": 40,
+  "corner_radius_mm": 2.0,
+  "edge_clearance_mm": 1.5,
+  "mounting_holes": [
+    { "name": "H1", "x": 4.0,  "y": 4.0,  "drill": 3.2, "keepout": 7.0, "plated": false },
+    { "name": "H2", "x": 56.0, "y": 4.0,  "drill": 3.2, "keepout": 7.0, "plated": false },
+    { "name": "H3", "x": 4.0,  "y": 36.0, "drill": 3.2, "keepout": 7.0, "plated": false },
+    { "name": "H4", "x": 56.0, "y": 36.0, "drill": 3.2, "keepout": 7.0, "plated": false }
+  ],
+  "zones": [
+    { "name": "Power Zone", "x": 4, "y": 9, "w": 22, "h": 22, "color": "#fee2e2", "stroke": "#dc2626" },
+    { "name": "Logic Zone", "x": 34, "y": 9, "w": 22, "h": 22, "color": "#dbeafe", "stroke": "#2563eb" }
+  ],
+  "keepouts": [
+    { "name": "4mm Isolation Moat", "x": 28, "y": 6, "w": 4, "h": 28 }
+  ],
+  "components": [
+    { "ref": "C_EDGE",  "desc": "Moved >= 1.5mm inside edge",  "x": 10.0, "y": 20.0, "w": 3.0, "h": 2.0, "layer": "top" },
+    { "ref": "C_HOLE",  "desc": "Moved outside H1 keepout",    "x": 14.0, "y": 14.0, "w": 2.2, "h": 1.4, "layer": "top" },
+    { "ref": "U_MOAT",  "desc": "Moved safely to Power Zone",  "x": 20.0, "y": 20.0, "w": 5.0, "h": 5.0, "layer": "top" },
+    { "ref": "R_OV1",   "desc": "Separated part A",            "x": 41.0, "y": 20.0, "w": 4.0, "h": 3.0, "layer": "top" },
+    { "ref": "R_OV2",   "desc": "Separated part B",            "x": 48.0, "y": 20.0, "w": 4.0, "h": 3.0, "layer": "top" }
+  ]
+}

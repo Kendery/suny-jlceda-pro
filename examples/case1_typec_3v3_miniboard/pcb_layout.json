@@ -1,0 +1,44 @@
+{
+  "title": "Case 1 Demo — USB Type-C 5V-to-3.3V LDO Board (50x35mm)",
+  "width_mm": 50,
+  "height_mm": 35,
+  "corner_radius_mm": 2.0,
+  "edge_clearance_mm": 1.0,
+  "mounting_holes": [
+    { "name": "H1", "x": 3.5,  "y": 3.5,  "drill": 3.2, "keepout": 6.2, "plated": false },
+    { "name": "H2", "x": 46.5, "y": 3.5,  "drill": 3.2, "keepout": 6.2, "plated": false },
+    { "name": "H3", "x": 3.5,  "y": 31.5, "drill": 3.2, "keepout": 6.2, "plated": false },
+    { "name": "H4", "x": 46.5, "y": 31.5, "drill": 3.2, "keepout": 6.2, "plated": false }
+  ],
+  "fiducials": [
+    { "name": "FID1", "x": 8.0,  "y": 4.0,  "pad_mm": 1.0, "layer": "top" },
+    { "name": "FID2", "x": 42.0, "y": 4.0,  "pad_mm": 1.0, "layer": "top" },
+    { "name": "FID3", "x": 8.0,  "y": 30.0, "pad_mm": 1.0, "layer": "top" }
+  ],
+  "zones": [
+    { "name": "1. USB-C & ESD", "x": 2, "y": 8, "w": 20, "h": 20, "color": "#dbeafe", "stroke": "#2563eb" },
+    { "name": "2. 3.3V LDO & Output", "x": 24, "y": 8, "w": 24, "h": 20, "color": "#dcfce7", "stroke": "#16a34a" }
+  ],
+  "keepouts": [
+    { "name": "Antenna/Edge Keepout", "x": 20, "y": 28.5, "w": 10, "h": 4.5 }
+  ],
+  "components": [
+    { "ref": "J1",   "desc": "TYPE-C-31-M-12", "x": 7.5,  "y": 17.5, "w": 9.0, "h": 9.5, "rot": 270, "layer": "top" },
+    { "ref": "R1",   "desc": "5.23k CC1",      "x": 15.0, "y": 12.0, "w": 2.2, "h": 1.4, "rot": 0,   "layer": "top" },
+    { "ref": "R2",   "desc": "5.23k CC2",      "x": 15.0, "y": 14.5, "w": 2.2, "h": 1.4, "rot": 0,   "layer": "top" },
+    { "ref": "U1",   "desc": "USBLC6-2SC6",    "x": 16.5, "y": 20.0, "w": 3.5, "h": 3.5, "rot": 0,   "layer": "top" },
+    { "ref": "C4",   "desc": "100nF VBUS",     "x": 16.5, "y": 24.5, "w": 2.2, "h": 1.4, "rot": 0,   "layer": "top" },
+    { "ref": "C1",   "desc": "1uF LDO IN",     "x": 25.5, "y": 18.0, "w": 2.2, "h": 1.4, "rot": 90,  "layer": "top" },
+    { "ref": "U2",   "desc": "RT9193-3.3",     "x": 30.0, "y": 18.0, "w": 3.5, "h": 3.5, "rot": 0,   "layer": "top" },
+    { "ref": "C2",   "desc": "22uF LDO OUT",   "x": 34.5, "y": 18.0, "w": 2.2, "h": 1.4, "rot": 90,  "layer": "top" },
+    { "ref": "C3",   "desc": "100nF LDO OUT",  "x": 37.5, "y": 18.0, "w": 2.2, "h": 1.4, "rot": 90,  "layer": "top" },
+    { "ref": "R3",   "desc": "470R LED",       "x": 34.5, "y": 12.0, "w": 2.2, "h": 1.4, "rot": 0,   "layer": "top" },
+    { "ref": "LED1", "desc": "Blue PWR LED",   "x": 38.5, "y": 12.0, "w": 2.2, "h": 1.4, "rot": 0,   "layer": "top" },
+    { "ref": "J2",   "desc": "PH2.0-4P OUT",   "x": 43.0, "y": 18.0, "w": 6.5, "h": 10.5,"rot": 0,   "layer": "top" }
+  ],
+  "routes": [
+    { "name": "USB_VBUS", "width_mm": 0.6, "color": "#ef4444", "points": [[12,17.5],[16.5,24.5],[25.5,18],[30,18]] },
+    { "name": "+3.3V",    "width_mm": 0.6, "color": "#16a34a", "points": [[30,18],[34.5,18],[37.5,18],[43,18]] },
+    { "name": "USB_DIFF", "width_mm": 0.3, "color": "#2563eb", "points": [[12,20],[16.5,20],[43,21]] }
+  ]
+}

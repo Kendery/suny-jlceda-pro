@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "value": {
+    "pages": [
+      { "name": "01_Fault_Fixed", "uuid": "demo-good-page-01" }
+    ],
+    "drcCount": 0,
+    "drcViolations": [],
+    "netlistProtel2": "(\nGND\nU1-2\nC1-2\nR1-2\nJ1-2\n)\n(\n+3.3V\nU1-5\nC1-1\nJ1-1\n)\n(\nPWM_OUT\nU1-7\nR1-1\nJ1-3\n)\n"
+  }
+}

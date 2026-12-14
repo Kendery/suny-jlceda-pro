@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "value": {
+    "pages": [
+      { "name": "01_Fault_Injection", "uuid": "demo-bad-page-01" }
+    ],
+    "drcCount": 2,
+    "drcViolations": [
+      {
+        "type": "warn",
+        "rule": "SHOWDANDLING",
+        "primitives": [{ "name": "$1N42" }]
+      },
+      {
+        "type": "error",
+        "rule": "UNCONNECTED_PIN",
+        "primitives": [{ "name": "U1-7" }]
+      }
+    ],
+    "netlistProtel2": "(\nGND\nU1-2\nC1-2\nR1-2\n)\n(\n+3.3V\nU1-5\nC1-1\n)\n(\nFLOATING_PWM_OUT\nU1-7\n)\n"
+  }
+}

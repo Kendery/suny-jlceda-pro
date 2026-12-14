@@ -1,0 +1,27 @@
+{
+  "title": "Case 2 Fault Injection (E-04) — 4 Deliberate PCB Collisions",
+  "width_mm": 60,
+  "height_mm": 40,
+  "corner_radius_mm": 2.0,
+  "edge_clearance_mm": 1.5,
+  "mounting_holes": [
+    { "name": "H1", "x": 4.0,  "y": 4.0,  "drill": 3.2, "keepout": 7.0, "plated": false },
+    { "name": "H2", "x": 56.0, "y": 4.0,  "drill": 3.2, "keepout": 7.0, "plated": false },
+    { "name": "H3", "x": 4.0,  "y": 36.0, "drill": 3.2, "keepout": 7.0, "plated": false },
+    { "name": "H4", "x": 56.0, "y": 36.0, "drill": 3.2, "keepout": 7.0, "plated": false }
+  ],
+  "zones": [
+    { "name": "Power Zone", "x": 4, "y": 9, "w": 22, "h": 22, "color": "#fee2e2", "stroke": "#dc2626" },
+    { "name": "Logic Zone", "x": 34, "y": 9, "w": 22, "h": 22, "color": "#dbeafe", "stroke": "#2563eb" }
+  ],
+  "keepouts": [
+    { "name": "4mm Isolation Moat", "x": 28, "y": 6, "w": 4, "h": 28 }
+  ],
+  "components": [
+    { "ref": "C_EDGE",  "desc": "Too close to left edge (EDGE)",   "x": 1.2,  "y": 20.0, "w": 3.0, "h": 2.0, "layer": "top" },
+    { "ref": "C_HOLE",  "desc": "Inside H1 keepout (HOLE)",        "x": 5.0,  "y": 5.0,  "w": 2.2, "h": 1.4, "layer": "top" },
+    { "ref": "U_MOAT",  "desc": "Crossing isolation moat (KEEPOUT)","x": 30.0, "y": 20.0, "w": 5.0, "h": 5.0, "layer": "top" },
+    { "ref": "R_OV1",   "desc": "Overlapping part A (OVERLAP)",    "x": 44.0, "y": 20.0, "w": 4.0, "h": 3.0, "layer": "top" },
+    { "ref": "R_OV2",   "desc": "Overlapping part B (OVERLAP)",    "x": 45.5, "y": 20.5, "w": 4.0, "h": 3.0, "layer": "top" }
+  ]
+}

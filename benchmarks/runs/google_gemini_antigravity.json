@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "1.0",
+  "recordedAtUtc": "2026-12-14T15:17:22Z",
+  "repoCommit": "09c4efe",
+  "vendor": "Google",
+  "model": "Gemini (Antigravity Runtime)",
+  "hostPlatform": "Google Antigravity",
+  "environment": {
+    "os": "Darwin",
+    "arch": "arm64",
+    "python": "3.9.6"
+  },
+  "t4LiveEdaStatus": "PASS (LCEDA-Pro V4.1.128 ONLINE: 12 comps, 0 ERC, 0 single-pin, 100% cloud reopen persistence, 12/12 PCB writeback)",
+  "allAutomatedPassed": true,
+  "steps": [
+    {
+      "label": "Unit & Examples Full Regression (tests/test_tools.py)",
+      "exitCode": 0,
+      "passed": true,
+      "durationSec": 0.751,
+      "outputTail": "test_trace_via_buck_rc_led (__main__.TestHardwareCalc) ... ok\ntest_e04_collision_injection_and_clean_pass (__main__.TestPcbPrelayoutViewer) ... ok\ntest_inventory_vs_buy_split (__main__.TestSplitInventoryBom) ... ok\n\n----------------------------------------------------------------------\nRan 9 tests in 0.726s\n\nOK"
+    },
+    {
+      "label": "T1+T2: Case 2 Fault-Injection Suite (E-01..E-05)",
+      "exitCode": 0,
+      "passed": true,
+      "durationSec": 0.209,
+      "outputTail": "========================================================================\n  [PASS] E-01: MOSFET Gate Resistor Overstress Guard\n  [PASS] E-02: NTC Hysteresis KCL & ADC Bias Proof\n  [PASS] E-03: ERC Dangling & 1-Pin Net Gate\n  [PASS] E-04: PCB 4-Class Collision & CLI Block\n  [PASS] E-05: v4.1.x Cloud Persistence Invariant\n========================================================================\nOVERALL: ALL 5/5 FAULT-INJECTION SCENARIOS VERIFIED"
+    },
+    {
+      "label": "T3: Case 3 Industrial 4L Reference Board (8 Calcs + BOM Split + 4L Prelayout)",
+      "exitCode": 0,
+      "passed": true,
+      "durationSec": 0.211,
+      "outputTail": "STAGE 3: 4-LAYER 100x80mm PCB PRE-LAYOUT & 4mm ISOLATION MOAT CHECK\n========================================================================\nGenerated <TEMP_DIR>/case3/pcb_4layer_prelayout.html (100x80mm, 29 components, 0 issues)\n-> STAGE 3 PASS (29 components across 4 zones + 4mm moat, 0 collisions, saved <TEMP_DIR>/case3/pcb_4layer_prelayout.html)\n\n========================================================================\nOVERALL CASE 3 RESULT: ALL 3 STAGES PASSED\n========================================================================"
+    },
+    {
+      "label": "T4-Offline: Case 1 Real V4.1.128 ERC & Protel2 Gate",
+      "exitCode": 0,
+      "passed": true,
+      "durationSec": 0.018,
+      "outputTail": "Requested key nets:\n  USB_VBUS           (  7): ['J1-A4B9 TYPE-C-31-M-12-VBUS Passive', 'J1-B4A9 TYPE-C-31-M-12-VBUS Passive', 'U1-5 USBLC6-2SC6_C7519-5 Input', 'C4-2 CGA0603X7R104K500JT-2 Passive', 'C1-2 CL10B105KO8NNNC-2 Input', 'U2-1 RT9193-3.3-VIN Passive', 'U2-3 RT9193-3.3-CE Passive']\n  +3.3V              (  5): ['U2-5 RT9193-3.3-VOUT Passive', 'C2-2 CL10A226MP8NUNE-2 Passive', 'C3-2 CGA0603X7R104K500JT-2 Passive', 'R3-2 0603WAF4700T5E-2 Input', 'J2-1 PH2.0-4P_C722763-1 Passive']\n  GND                ( 16): ['J1-A1B12 TYPE-C-31-M-12-GND Passive', 'J1-B1A12 TYPE-C-31-M-12-GND Passive', 'J1-4 TYPE-C-31-M-12-EH Passive', 'J1-3 TYPE-C-31-M-12-EH Passive', 'J1-2 TYPE-C-31-M-12-EH Passive', 'J1-1 TYPE-C-31-M-12-EH Passive', '...']\n  USB_DP             (  5): ['J1-A6 TYPE-C-31-M-12-DP1 Passive', 'J1-B6 TYPE-C-31-M-12-DP2 Passive', 'U1-1 USBLC6-2SC6_C7519-1 Input', 'U1-6 USBLC6-2SC6_C7519-6 Input', 'J2-3 PH2.0-4P_C722763-3 Passive']\n  USB_DN             (  5): ['J1-B7 TYPE-C-31-M-12-DN2 Passive', 'J1-A7 TYPE-C-31-M-12-DN1 Passive', 'U1-3 USBLC6-2SC6_C7519-3 Input', 'U1-4 USBLC6-2SC6_C7519-4 Input', 'J2-4 PH2.0-4P_C722763-4 Passive']\n\nPASS: 0 fatal/error, 0 electrical warnings, 0 single-pin nets."
+    }
+  ],
+  "notes": "Full end-to-end verification completed across T1-T4 including live JLCEDA Pro V4.1.128 headless cloud session reopen persistence check and idempotent PCB pre-layout writeback."
+}

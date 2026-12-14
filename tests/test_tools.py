@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""
+Automated Normal + Fault-Injection Test Suite for SunY JLCEDA Pro Scripts.
+
+Covers ACCEPTANCE.md targets G2 and negative/fault cases E-01 through E-04:
+  - hw_calc.py: trace, via, gate (FAIL on 0603 10R/100mW -> PASS on 1206 5.1R/250mW),
+                buck, ntc-hys (exact KCL trip/release + ADC R_pu shift), divider, rc, led
+  - verify_netlist_erc.py: PASS on 0-error/0-single-pin netlist; FAIL (rc=2) on
+                           injected SHOWDANDLING + 1-pin net
+  - split_inventory_bom.py: deterministic BOM split by LCSC C-code
+  - pcb_prelayout_viewer.py: PASS (rc=0) on clean layout; FAIL (rc=2) with [EDGE],
+                             [OVERLAP], [HOLE], [KEEPOUT] on injected bad layout
+
+Run:
+    python3 tests/test_tools.py
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.join(ROOT, 'scripts')
+
+
+def run_py(script_name, args):
+    return subprocess.run(
+        [sys.executable, os.path.join(SCRIPTS, script_name)] + args,
+        capture_output=True,
+        text=True,
+    )
+
+
+class TestHardwareCalc(unittest.TestCase):
+    def test_e01_gate_overstress_and_fix(self):
+        # Fault E-01: 0603 10R 100mW @ 100kHz 105nC -> FAIL (>70% OVERSTRESSED)
+        bad = run_py('hw_calc.py', [
+            'gate', '--qg-nc', '105', '--vdd', '12', '--fsw-khz', '100',
+            '--r-ext', '10', '--r-rated-w', '0.1'
+        ])
+        self.assertEqual(bad.returncode, 0)
+        self.assertIn('FAIL (>70% OVERSTRESSED!)', bad.stdout)
+
+        # Fix: 1206 5.1R 250mW -> PASS (<=50% derating)
+        good = run_py('hw_calc.py', [
+            'gate', '--qg-nc', '105', '--vdd', '12', '--fsw-khz', '100',
+            '--r-ext', '5.1', '--r-rated-w', '0.25', '--vbus', '24', '--iload', '10', '--qgd-nc', '18'
+        ])
+        self.assertEqual(good.returncode, 0)
+        self.assertIn('PASS (<=50% derating)', good.stdout)
+        self.assertIn('32.7%', good.stdout)
+
+    def test_e02_ntc_hysteresis_and_adc_offset(self):
+        res = run_py('hw_calc.py', [
+            'ntc-hys', '--r-ref-top', '20000', '--r-ref-bot', '4700',
+            '--r-ser', '4700', '--r-hys', '196000'
+        ])
+        self.assertEqual(res.returncode, 0)
+        self.assertIn('66.51 C', res.stdout)
+        self.assertIn('60.70 C', res.stdout)
+        self.assertIn('9.5469 kOhm', res.stdout)
+
+    def test_trace_via_buck_rc_led(self):
+        self.assertEqual(run_py('hw_calc.py', ['trace', '--current', '10', '--temp-rise', '10', '--oz', '1']).returncode, 0)
+        self.assertEqual(run_py('hw_calc.py', ['via', '--current', '10', '--drill-mm', '0.3']).returncode, 0)
+        b = run_py('hw_calc.py', ['buck', '--vin', '24', '--vout', '12', '--iout', '10', '--l-uh', '10', '--fsw-khz', '100'])
+        self.assertEqual(b.returncode, 0)
+        self.assertIn('6.00 A_pp', b.stdout)
+        rc = run_py('hw_calc.py', ['rc', '--r-ohm', '10000', '--c-uf', '1.0'])
+        self.assertIn('15.92 Hz', rc.stdout)
+        led = run_py('hw_calc.py', ['led', '--vcc', '3.3', '--vf', '2.8', '--r-ohm', '470'])
+        self.assertIn('1.06 mA', led.stdout)
+
+
+class TestErcAndNetlistGate(unittest.TestCase):
+    def test_e03_fault_detection_and_pass(self):
+        with tempfile.TemporaryDirectory() as td:
+            bad_path = os.path.join(td, 'bad_erc.json')
+            good_path = os.path.join(td, 'good_erc.json')
+
+            bad_payload = {
+                'ok': True,
+                'value': {
+                    'drcViolations': [
+                        {'type': 'warn', 'rule': 'SHOWDANDLING', 'primitives': [{'name': '$1N99'}]}
+                    ],
+                    'netlistProtel2': '(\nGND\nU1-1\nC1-2\n)\n(\nFLOATING_NET\nU1-5\n)\n'
+                }
+            }
+            good_payload = {
+                'ok': True,
+                'value': {
+                    'drcViolations': [],
+                    'netlistProtel2': '(\nGND\nU1-1\nC1-2\n)\n(\n+3.3V\nU1-2\nC1-1\n)\n'
+                }
+            }
+            with open(bad_path, 'w', encoding='utf-8') as f:
+                json.dump(bad_payload, f)
+            with open(good_path, 'w', encoding='utf-8') as f:
+                json.dump(good_payload, f)
+
+            bad_res = run_py('verify_netlist_erc.py', [bad_path])
+            self.assertEqual(bad_res.returncode, 2)
+            self.assertIn('SHOWDANDLING', bad_res.stdout)
+            self.assertIn('SINGLE-PIN: FLOATING_NET', bad_res.stdout)
+
+            good_res = run_py('verify_netlist_erc.py', [good_path, '--check-nets', '+3.3V,GND'])
+            self.assertEqual(good_res.returncode, 0)
+            self.assertIn('PASS: 0 fatal/error, 0 electrical warnings, 0 single-pin nets.', good_res.stdout)
+
+
+class TestSplitInventoryBom(unittest.TestCase):
+    def test_inventory_vs_buy_split(self):
+        with tempfile.TemporaryDirectory() as td:
+            bom_p = os.path.join(td, 'bom.csv')
+            inv_p = os.path.join(td, 'inv.txt')
+            out_p = os.path.join(td, 'split.md')
+
+            with open(bom_p, 'w', encoding='utf-8') as f:
+                f.write(
+                    'No.,Quantity,Designator,Footprint,Value,Manufacturer Part,Supplier Part\n'
+                    '1,2,"R1,R2",R0603,10k,0603WAF1002T5E,C25804\n'
+                    '2,1,U1,SSOP-20,,MAX31865AAP+,C89608\n'
+                )
+            with open(inv_p, 'w', encoding='utf-8') as f:
+                f.write('Stock resistor: C25804 10k 0603\n')
+
+            res = run_py('split_inventory_bom.py', ['--bom', bom_p, '--inventory', inv_p, '--out', out_p, '--title', 'UnitTest'])
+            self.assertEqual(res.returncode, 0)
+            with open(out_p, encoding='utf-8') as f:
+                md = f.read()
+            self.assertIn('`C25804`', md)
+            self.assertIn('`C89608`', md)
+            self.assertIn('1 种 / 2 颗', md)
+            self.assertIn('1 种 / 1 颗', md)
+
+
+class TestPcbPrelayoutViewer(unittest.TestCase):
+    def test_e04_collision_injection_and_clean_pass(self):
+        with tempfile.TemporaryDirectory() as td:
+            bad_json = os.path.join(td, 'bad_layout.json')
+            good_json = os.path.join(td, 'good_layout.json')
+            bad_html = os.path.join(td, 'bad.html')
+            good_html = os.path.join(td, 'good.html')
+
+            bad_spec = {
+                'title': 'Fault Injection Layout',
+                'width_mm': 50, 'height_mm': 35, 'edge_clearance_mm': 1.0,
+                'mounting_holes': [{'name': 'H1', 'x': 3.5, 'y': 3.5, 'drill': 3.2, 'keepout': 6.5}],
+                'keepouts': [{'name': 'ISO_SLOT', 'x': 20, 'y': 10, 'w': 4, 'h': 15}],
+                'components': [
+                    {'ref': 'C_EDGE',  'x': 0.5,  'y': 17.0, 'w': 2.0, 'h': 2.0},  # [EDGE]
+                    {'ref': 'C_HOLE',  'x': 4.0,  'y': 4.0,  'w': 2.0, 'h': 2.0},  # [HOLE]
+                    {'ref': 'U_KEEP',  'x': 22.0, 'y': 15.0, 'w': 4.0, 'h': 4.0},  # [KEEPOUT]
+                    {'ref': 'R_OV1',   'x': 35.0, 'y': 15.0, 'w': 4.0, 'h': 4.0},  # [OVERLAP]
+                    {'ref': 'R_OV2',   'x': 36.0, 'y': 15.0, 'w': 4.0, 'h': 4.0},  # [OVERLAP]
+                ]
+            }
+            good_spec = {
+                'title': 'Clean Layout',
+                'width_mm': 50, 'height_mm': 35, 'edge_clearance_mm': 1.0,
+                'mounting_holes': [{'name': 'H1', 'x': 3.5, 'y': 3.5, 'drill': 3.2, 'keepout': 6.5}],
+                'keepouts': [{'name': 'ISO_SLOT', 'x': 20, 'y': 10, 'w': 4, 'h': 15}],
+                'components': [
+                    {'ref': 'U1', 'x': 12.0, 'y': 18.0, 'w': 5.0, 'h': 5.0},
+                    {'ref': 'U2', 'x': 35.0, 'y': 18.0, 'w': 5.0, 'h': 5.0},
+                ]
+            }
+            with open(bad_json, 'w', encoding='utf-8') as f:
+                json.dump(bad_spec, f)
+            with open(good_json, 'w', encoding='utf-8') as f:
+                json.dump(good_spec, f)
+
+            bad_res = run_py('pcb_prelayout_viewer.py', ['--spec', bad_json, '--out', bad_html])
+            self.assertEqual(bad_res.returncode, 2)
+            for tag in ('[EDGE]', '[HOLE]', '[KEEPOUT]', '[OVERLAP]'):
+                self.assertIn(tag, bad_res.stdout)
+            self.assertTrue(os.path.exists(bad_html))
+
+            good_res = run_py('pcb_prelayout_viewer.py', ['--spec', good_json, '--out', good_html])
+            self.assertEqual(good_res.returncode, 0)
+            self.assertIn('0 issues', good_res.stdout)
+            with open(good_html, encoding='utf-8') as f:
+                self.assertIn('PASS: 0 Collisions', f.read())
+
+            # Verify lceda_runner.py apply-pcb enforces 0-collision gate before invoking LCEDA-Pro
+            out_dir = os.path.join(td, 'blocked_out')
+            runner_gate = run_py('lceda_runner.py', [
+                'apply-pcb', '--project-id', 'dummy-id', '--spec', bad_json, '--out-dir', out_dir
+            ])
+            self.assertEqual(runner_gate.returncode, 2)
+            self.assertIn('BLOCKED: Pre-layout collision check failed!', runner_gate.stderr)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

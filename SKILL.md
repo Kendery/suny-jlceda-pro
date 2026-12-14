@@ -42,9 +42,9 @@ description: >-
 
 | 当前任务类型 | 必读参考文档 | 配套可执行脚本 |
 | :--- | :--- | :--- |
-| **原理图设计、绘图、A2 连续主干重构与打磨** | [references/schematic-workflow.md](./references/schematic-workflow.md)<br>[references/lceda-pro-pitfalls.md](./references/lceda-pro-pitfalls.md) | [scripts/hw_calc.py](./scripts/hw_calc.py) |
-| **原理图 ERC/网表校验、BOM 拆分与独立对抗审核** | [references/schematic-audit-checklist.md](./references/schematic-audit-checklist.md) | [scripts/verify_netlist_erc.py](./scripts/verify_netlist_erc.py)<br>[scripts/split_inventory_bom.py](./scripts/split_inventory_bom.py) |
-| **PCB 板框/层叠规划、模块分区与 HTML 预布局** | [references/pcb-workflow.md](./references/pcb-workflow.md)<br>[references/jlcpcb-dfm-stackup.md](./references/jlcpcb-dfm-stackup.md) | [scripts/pcb_prelayout_viewer.py](./scripts/pcb_prelayout_viewer.py)<br>[scripts/hw_calc.py](./scripts/hw_calc.py) |
+| **原理图设计、绘图、A2 连续主干重构与打磨** | [references/schematic-workflow.md](./references/schematic-workflow.md)<br>[references/lceda-pro-pitfalls.md](./references/lceda-pro-pitfalls.md) | [scripts/hw_calc.py](./scripts/hw_calc.py)<br>[scripts/sch_hybrid_engine.js](./scripts/sch_hybrid_engine.js)<br>[scripts/lceda_runner.py](./scripts/lceda_runner.py) |
+| **原理图 ERC/网表校验、BOM 拆分与独立对抗审核** | [references/schematic-audit-checklist.md](./references/schematic-audit-checklist.md) | [scripts/verify_netlist_erc.py](./scripts/verify_netlist_erc.py)<br>[scripts/split_inventory_bom.py](./scripts/split_inventory_bom.py)<br>[scripts/lceda_runner.py](./scripts/lceda_runner.py) |
+| **PCB 板框/层叠规划、模块分区与 HTML 预布局** | [references/pcb-workflow.md](./references/pcb-workflow.md)<br>[references/jlcpcb-dfm-stackup.md](./references/jlcpcb-dfm-stackup.md) | [scripts/pcb_prelayout_viewer.py](./scripts/pcb_prelayout_viewer.py)<br>[scripts/pcb_apply_prelayout.js](./scripts/pcb_apply_prelayout.js)<br>[scripts/lceda_runner.py](./scripts/lceda_runner.py) |
 | **PCB 功率/EMI/安规布线、DRC、2D/3D 复检与投产签收** | [references/pcb-layout-emi-checklist.md](./references/pcb-layout-emi-checklist.md)<br>[references/jlcpcb-dfm-stackup.md](./references/jlcpcb-dfm-stackup.md) | [scripts/hw_calc.py](./scripts/hw_calc.py) |
 
 ---
@@ -60,7 +60,10 @@ description: >-
 
 ## 四、工具箱速查
 
+- **统一 CLI 编排器（建工程 / 混合画图 / 重开持久化校验 / 导出门禁 / PCB 回写）**：
+  - `python3 <skill-dir>/scripts/lceda_runner.py {detect|create-project|draw-sch|export-verify|apply-pcb} --help`
 - **确定性硬件计算器**：`python3 <skill-dir>/scripts/hw_calc.py {trace|via|gate|buck|ntc-hys|divider|rc|led} --help`
 - **ERC + Protel2 网表门禁**：`python3 <skill-dir>/scripts/verify_netlist_erc.py <erc_netlist.json> --check-nets NET1,NET2`
 - **库存出库 vs 立创采购拆分**：`python3 <skill-dir>/scripts/split_inventory_bom.py --bom <BOM.csv> --inventory <库存表> --out <输出.md>`
 - **HTML 交互式 PCB 预布局与碰撞检测**：`python3 <skill-dir>/scripts/pcb_prelayout_viewer.py --spec <layout.json> --out <prelayout.html>`
+- **自动化正常+异常测试集**：`python3 <skill-dir>/tests/test_tools.py`

@@ -26,7 +26,12 @@ const mmX = x => round2(originX + x * MM_TO_MIL);
 const mmY = y => round2(originY + y * MM_TO_MIL);
 const mmLen = v => round2(v * MM_TO_MIL);
 
-const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
+let pcbs = [];
+for (let i = 0; i < 12; i++) {
+  pcbs = await eda.dmt_Pcb.getAllPcbsInfo().catch(() => []);
+  if (Array.isArray(pcbs) && pcbs.length) break;
+  await new Promise(r => setTimeout(r, 800));
+}
 if (!pcbs || !pcbs.length) throw new Error('NO_PCB_FOUND_IN_PROJECT');
 const pcb = spec.pcbName ? pcbs.find(p => p.name === spec.pcbName) || pcbs[0] : pcbs[0];
 
@@ -35,6 +40,10 @@ if (!tabId || !(await eda.dmt_EditorControl.waitForDocumentReady(tabId, 60000)))
   throw new Error('PCB_DOCUMENT_NOT_READY');
 }
 await eda.dmt_EditorControl.activateDocument(tabId);
+
+if (spec.copper_layers && spec.copper_layers >= 4 && eda.pcb_Layer && eda.pcb_Layer.setTheNumberOfCopperLayers) {
+  await eda.pcb_Layer.setTheNumberOfCopperLayers(spec.copper_layers).catch(() => {});
+}
 
 let importedChanges = false;
 if (spec.importChanges) {

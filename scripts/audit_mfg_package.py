@@ -163,23 +163,12 @@ def audit_package(gerber_zip=None, bom_path=None, cpl_path=None):
     }
 
 
-def render_markdown(rep, title='Offline Manufacturing Package Audit'):
-    lines = [
-        f'# {title}',
-        '',
-        f'> **Health Score**: `{rep["score"]} / 100` | **Read-Only Offline Audit**: `true`',
-        '',
-        '## Findings (P0 / P1 / P2)',
-    ]
-    for sev in ('P0', 'P1', 'P2'):
-        items = rep['findings'][sev]
-        lines.append(f'### {sev} ({len(items)})')
-        if not items:
-            lines.append('- None (PASS)')
-        else:
-            for it in items:
-                lines.append(f'- {it}')
-    return '\n'.join(lines) + '\n'
+def render_markdown(rep, title='嘉立创生产交付包白话体检报告', style='friendly'):
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    if script_dir not in sys.path:
+        sys.path.insert(0, script_dir)
+    import audit_report_friendly as arf
+    return arf.render_mfg_report(rep, title=title, style=style)
 
 
 def main():
@@ -189,7 +178,8 @@ def main():
     p.add_argument('--cpl', default=None, help='Path to CPL .csv/.tsv')
     p.add_argument('--json-out', default=None)
     p.add_argument('--md-out', default=None)
-    p.add_argument('--title', default='Offline Manufacturing Package Audit')
+    p.add_argument('--title', default='嘉立创生产交付包白话体检报告')
+    p.add_argument('--style', choices=['friendly', 'concise'], default='friendly', help='Report style: friendly (plain-language Chinese, default) or concise')
     p.add_argument('--no-fail', action='store_true')
     a = p.parse_args()
 
@@ -202,7 +192,7 @@ def main():
             json.dump(rep, f, ensure_ascii=False, indent=2)
     if a.md_out:
         with open(a.md_out, 'w', encoding='utf-8') as f:
-            f.write(render_markdown(rep, a.title))
+            f.write(render_markdown(rep, a.title, style=a.style))
     print(json.dumps(rep, ensure_ascii=False, indent=2))
     if rep['findings']['P0'] and not a.no_fail:
         sys.exit(2)

@@ -240,26 +240,12 @@ def analyze_schematic(netlist_path, bom_path=None):
     }
 
 
-def render_markdown(rep, title='Existing Schematic Read-Only Audit'):
-    lines = [
-        f'# {title}',
-        '',
-        f'> **Health Score**: `{rep["score"]} / 100` | **Nets**: `{rep["summary"]["totalNets"]}` | **Components**: `{rep["summary"]["totalComponentsInNetlist"]}` | **Read-Only**: `true`',
-        '',
-        '## 1. Findings (P0 / P1 / P2)',
-    ]
-    for sev in ('P0', 'P1', 'P2'):
-        items = rep['findings'][sev]
-        lines.append(f'### {sev} ({len(items)})')
-        if not items:
-            lines.append('- None (PASS)')
-        else:
-            for it in items:
-                lines.append(f'- {it}')
-    lines += ['', '## 2. Discovered Power & Ground Rails', '| Rail | Pins | ICs | Caps |', '| :--- | :---: | :---: | :---: |']
-    for r in rep['powerRails'] + rep['gndRails']:
-        lines.append(f'| `{r["net"]}` | {r["pins"]} | {r["icCount"]} | {r["capCount"]} |')
-    return '\n'.join(lines) + '\n'
+def render_markdown(rep, title='原理图与物料清单白话体检报告', style='friendly'):
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    if script_dir not in sys.path:
+        sys.path.insert(0, script_dir)
+    import audit_report_friendly as arf
+    return arf.render_sch_report(rep, title=title, style=style)
 
 
 def main():
@@ -268,7 +254,8 @@ def main():
     p.add_argument('--bom', default=None, help='Optional BOM CSV/TSV file for 1:1 sync & cost audit')
     p.add_argument('--json-out', default=None, help='Optional JSON report output path')
     p.add_argument('--md-out', default=None, help='Optional Markdown report output path')
-    p.add_argument('--title', default='Existing Schematic Read-Only Audit')
+    p.add_argument('--title', default='原理图与物料清单白话体检报告')
+    p.add_argument('--style', choices=['friendly', 'concise'], default='friendly', help='Report style: friendly (plain-language Chinese, default) or concise')
     p.add_argument('--no-fail', action='store_true', help='Always exit 0 even when P0 findings exist')
     a = p.parse_args()
 
@@ -278,7 +265,7 @@ def main():
             json.dump(rep, f, ensure_ascii=False, indent=2)
     if a.md_out:
         with open(a.md_out, 'w', encoding='utf-8') as f:
-            f.write(render_markdown(rep, a.title))
+            f.write(render_markdown(rep, a.title, style=a.style))
     print(json.dumps({k: v for k, v in rep.items() if k != 'designators'}, ensure_ascii=False, indent=2))
     if rep['findings']['P0'] and not a.no_fail:
         sys.exit(2)

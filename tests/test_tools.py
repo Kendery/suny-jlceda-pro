@@ -387,10 +387,54 @@ class TestExistingBoardAuditors(unittest.TestCase):
         for sub in ('audit-pcb', 'audit-sch', 'audit-mfg'):
             res = run_py('lceda_runner.py', [sub, '--help'])
             self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn('--style', res.stdout)
         with open(os.path.join(SCRIPTS, 'pcb_audit_board.js'), encoding='utf-8') as f:
             src = f.read()
         for forbidden in ('.create(', '.modify(', '.delete(', '.save(', 'rebuildAllCopperRegions'):
             self.assertNotIn(forbidden, src, f'Read-only pcb_audit_board.js must not call {forbidden}')
+
+    def test_friendly_and_concise_audit_reports(self):
+        sys.path.insert(0, SCRIPTS)
+        import audit_report_friendly as arf
+
+        pcb_fault_rep = {
+            'score': 73,
+            'board': {'widthMm': 102, 'heightMm': 99, 'economy100x100': False},
+            'components': {'total': 50, 'top': 48, 'bottom': 2},
+            'routing': {'tracksTotal': 600, 'tracksByLayer': {'1': 350, '2': 200, '15': 50}, 'minTrackMil': 6, 'viasTotal': 90, 'microViasCount': 3, 'smallAnnularVias': 0, 'tracksNearEdgeCount': 0, 'viasNearEdgeCount': 0},
+            'pours': {'count': 4, 'deadCopperRiskPours': 1},
+            'regionsCount': 1,
+            'mlccNearEdgeCount': 2,
+            'silkscreen': {'topCount': 60, 'fontFamilies': {'Arial': 60}, 'overlapsCount': 1, 'viaHitsCount': 0, 'thinSilkCount': 0, 'medianEdgeDistMm': 0.85, 'over2_5mmCount': 1, 'over4_0mmCount': 0},
+            'drc': {'errorCategories': 1, 'ratlinesTotal': 0},
+            'findings': {
+                'P0': ['Native DRC reported 1 error category(s): Clearance'],
+                'P1': ['1 copper pour(s) have preserveSilos=true (dead copper island risk)', '2 MLCC capacitor(s) within 3.0mm of board edge (V-Cut flex-crack risk if panelized)'],
+                'P2': ['Board size 102x99mm exceeds JLCPCB <=100x100mm economy tier'],
+            },
+        }
+        md_friendly = arf.render_pcb_report(pcb_fault_rep, title='测试白话PCB报告', style='friendly')
+        self.assertIn('🔴 必须先改', md_friendly)
+        self.assertIn('通俗解释', md_friendly)
+        self.assertIn('不改会怎样', md_friendly)
+        self.assertIn('建议怎么改', md_friendly)
+        self.assertIn('打样省钱', md_friendly)
+        self.assertIn('Arial(60处)', md_friendly)
+
+        md_concise = arf.render_pcb_report(pcb_fault_rep, title='Concise Test', style='concise')
+        self.assertIn('## 1. Findings (P0 / P1 / P2)', md_concise)
+
+        mfg_clean = {
+            'score': 100,
+            'gerber': {'fileCount': 17, 'detectedCopperLayers': 4, 'hasPasteTop': True, 'hasPasteBottom': False, 'emptyFiles': []},
+            'bom': {'lineItems': 40, 'totalRefs': 120, 'missingLcscCount': 0},
+            'cpl': {'totalRefs': 120, 'topCount': 120, 'bottomCount': 0, 'coordCollisions': []},
+            'sync': {'inBomOnly': [], 'inCplOnly': []},
+            'findings': {'P0': [], 'P1': [], 'P2': []},
+        }
+        md_mfg = arf.render_mfg_report(mfg_clean, style='friendly')
+        self.assertIn('完美过关', md_mfg)
+        self.assertIn('嘉立创下单核对小抄', md_mfg)
 
 
 if __name__ == '__main__':

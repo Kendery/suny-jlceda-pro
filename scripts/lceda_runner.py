@@ -489,37 +489,11 @@ def cmd_export_mfg(a):
             close_headless(cli, sid)
 
 
-def render_pcb_audit_md(rep, title='Existing PCB Read-Only Deep Audit'):
-    b = rep.get('board', {})
-    c = rep.get('components', {})
-    r = rep.get('routing', {})
-    sk = rep.get('silkscreen', {})
-    d = rep.get('drc', {})
-    lines = [
-        f'# {title}',
-        '',
-        f'> **Health Score**: `{rep.get("score", 0)} / 100` | **Size**: `{b.get("widthMm")} × {b.get("heightMm")} mm` | **DRC Cats**: `{d.get("errorCategories")}` | **Unrouted**: `{d.get("ratlinesTotal")}` | **Read-Only**: `true`',
-        '',
-        '## 1. Findings (P0 / P1 / P2)',
-    ]
-    for sev in ('P0', 'P1', 'P2'):
-        items = rep.get('findings', {}).get(sev, [])
-        lines.append(f'### {sev} ({len(items)})')
-        if not items:
-            lines.append('- None (PASS)')
-        else:
-            for it in items:
-                lines.append(f'- {it}')
-    lines += [
-        '',
-        '## 2. Key Board Metrics',
-        f'- **Components**: `{c.get("total")}` (`Top: {c.get("top")}` / `Bottom: {c.get("bottom")}`), Fiducials detected: `{c.get("fiducialsDetected")}`',
-        f'- **Routing**: `{r.get("tracksTotal")}` tracks (`byLayer={r.get("tracksByLayer")}`), min width `{r.get("minTrackMil")} mil`, vias `{r.get("viasTotal")}` (micro-vias `<0.3mm`: `{r.get("microViasCount")}`)',
-        f'- **Pours**: `{rep.get("pours", {}).get("count")}` (dead-copper risk `preserveSilos=true`: `{rep.get("pours", {}).get("deadCopperRiskPours")}`)',
-        f'- **Silkscreen (Top)**: `{sk.get("topCount")}` items — overlaps `{sk.get("overlapsCount")}`, via hits `{sk.get("viaHitsCount")}`, thin `<5mil` `{sk.get("thinSilkCount")}`, median dist `{sk.get("medianEdgeDistMm")} mm` (`>2.5mm`: `{sk.get("over2_5mmCount")}`, `>4mm`: `{sk.get("over4_0mmCount")}`)',
-        f'- **Edge Stress**: MLCC `<3mm` from edge `{rep.get("mlccNearEdgeCount")}`, copper `<0.45mm` from edge `tracks={r.get("tracksNearEdgeCount")}, vias={r.get("viasNearEdgeCount")}`',
-    ]
-    return '\n'.join(lines) + '\n'
+def render_pcb_audit_md(rep, title='PCB 深度体检白话报告', style='friendly'):
+    if SCRIPT_DIR not in sys.path:
+        sys.path.insert(0, SCRIPT_DIR)
+    import audit_report_friendly as arf
+    return arf.render_pcb_report(rep, title=title, style=style)
 
 
 def cmd_audit_pcb(a):
@@ -548,7 +522,7 @@ def cmd_audit_pcb(a):
         if a.md_out:
             os.makedirs(os.path.dirname(os.path.abspath(a.md_out)), exist_ok=True)
             with open(a.md_out, 'w', encoding='utf-8') as f:
-                f.write(render_pcb_audit_md(res, a.title))
+                f.write(render_pcb_audit_md(res, a.title, style=a.style))
         print(json.dumps(res, ensure_ascii=False, indent=2))
         if res.get('findings', {}).get('P0') and not a.no_fail:
             sys.exit(2)
@@ -558,7 +532,7 @@ def cmd_audit_pcb(a):
 
 
 def cmd_audit_sch(a):
-    cmd = [sys.executable, os.path.join(SCRIPT_DIR, 'sch_audit_topology.py'), a.netlist, '--title', a.title]
+    cmd = [sys.executable, os.path.join(SCRIPT_DIR, 'sch_audit_topology.py'), a.netlist, '--title', a.title, '--style', a.style]
     if a.bom:
         cmd += ['--bom', a.bom]
     if a.json_out:
@@ -571,7 +545,7 @@ def cmd_audit_sch(a):
 
 
 def cmd_audit_mfg(a):
-    cmd = [sys.executable, os.path.join(SCRIPT_DIR, 'audit_mfg_package.py'), '--title', a.title]
+    cmd = [sys.executable, os.path.join(SCRIPT_DIR, 'audit_mfg_package.py'), '--title', a.title, '--style', a.style]
     if a.gerber:
         cmd += ['--gerber', a.gerber]
     if a.bom:
@@ -669,7 +643,8 @@ def main():
     pap.add_argument('--netlist', default=None, help='Optional schematic Protel2 .net or erc_netlist.json for 1:1 sync check')
     pap.add_argument('--json-out', default=None)
     pap.add_argument('--md-out', default=None)
-    pap.add_argument('--title', default='Existing PCB Read-Only Deep Audit')
+    pap.add_argument('--title', default='PCB 深度体检白话报告')
+    pap.add_argument('--style', choices=['friendly', 'concise'], default='friendly')
     pap.add_argument('--no-fail', action='store_true')
     pap.set_defaults(func=cmd_audit_pcb)
 
@@ -678,7 +653,8 @@ def main():
     pas.add_argument('--bom', default=None, help='Optional BOM .csv/.tsv')
     pas.add_argument('--json-out', default=None)
     pas.add_argument('--md-out', default=None)
-    pas.add_argument('--title', default='Existing Schematic Read-Only Audit')
+    pas.add_argument('--title', default='原理图与物料清单白话体检报告')
+    pas.add_argument('--style', choices=['friendly', 'concise'], default='friendly')
     pas.add_argument('--no-fail', action='store_true')
     pas.set_defaults(func=cmd_audit_sch)
 
@@ -688,7 +664,8 @@ def main():
     pam.add_argument('--cpl', default=None)
     pam.add_argument('--json-out', default=None)
     pam.add_argument('--md-out', default=None)
-    pam.add_argument('--title', default='Offline Manufacturing Package Audit')
+    pam.add_argument('--title', default='嘉立创生产交付包白话体检报告')
+    pam.add_argument('--style', choices=['friendly', 'concise'], default='friendly')
     pam.add_argument('--no-fail', action='store_true')
     pam.set_defaults(func=cmd_audit_mfg)
 

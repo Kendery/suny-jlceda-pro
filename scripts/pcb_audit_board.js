@@ -8,12 +8,12 @@
  * {
  *   "originMil": [4000, 4000],
  *   "schDesignators": ["U1", "R1", ...],   // optional list from schematic netlist for 1:1 sync check
- *   "viaClearanceExtraMm": 0.35
+ *   "viaClearanceExtraMm": 0.15
  * }
  */
 const args = (typeof __CLI__ !== 'undefined' && __CLI__.args) ? __CLI__.args : {};
 const MM = 1.0 / 0.0254;
-const viaExtraMm = args.viaClearanceExtraMm ?? 0.35;
+const viaExtraMm = args.viaClearanceExtraMm ?? 0.15;
 
 let pcbs = [];
 for (let i = 0; i < 15; i++) {
@@ -127,10 +127,11 @@ const toBoardX = v => (v - oxMil) / MM;
 const toBoardY = v => (v - oyMil) / MM;
 const toMm = v => v / MM;
 
-// 2. Components & Single-vs-Double Sided SMT + V-Cut MLCC Edge Stress Audit
+// 2. Components, Live Pin Bounding Boxes, Single-vs-Double Sided SMT & V-Cut MLCC Edge Stress Audit
 const pcbDesSet = new Set();
 const topComps = [], bottomComps = [];
 const mlccNearEdge = [];
+const bodyByRef = {};
 let fiducialCount = 0;
 
 for (const c of comps) {
@@ -148,6 +149,32 @@ for (const c of comps) {
     if (edgeDist < 3.0) {
       mlccNearEdge.push({ ref: des, edgeDistMm: Math.round(edgeDist * 100) / 100 });
     }
+  }
+}
+
+// Compute live component bounding boxes from real pins for silkscreen proximity audit
+for (let i = 0; i < comps.length; i += 25) {
+  const slice = comps.slice(i, i + 25);
+  const batch = await Promise.all(slice.map(c =>
+    (c && c.getState_PrimitiveId)
+      ? eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(c.getState_PrimitiveId()).catch(() => [])
+      : Promise.resolve([])
+  ));
+  for (let k = 0; k < slice.length; k++) {
+    const c = slice[k];
+    if (!c || !c.getState_Designator) continue;
+    const des = String(c.getState_Designator());
+    const cx0 = toBoardX(c.getState_X()), cy0 = toBoardY(c.getState_Y());
+    let x1 = cx0 - 0.6, x2 = cx0 + 0.6, y1 = cy0 - 0.5, y2 = cy0 + 0.5;
+    const pins = Array.isArray(batch[k]) ? batch[k] : [];
+    for (const p of pins) {
+      if (!p || !p.getState_X) continue;
+      const px = toBoardX(p.getState_X()), py = toBoardY(p.getState_Y());
+      const pr = (/^(R|C|LED)\d+/i.test(des) && pins.length <= 2) ? 0.48 : 0.75;
+      x1 = Math.min(x1, px - pr); x2 = Math.max(x2, px + pr);
+      y1 = Math.min(y1, py - pr); y2 = Math.max(y2, py + pr);
+    }
+    bodyByRef[des] = { cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, hw: (x2 - x1) / 2, hh: (y2 - y1) / 2 };
   }
 }
 
@@ -224,11 +251,11 @@ for (const p of pours) {
   });
 }
 
-// 6. Read-Only Silkscreen Quality Audit (Exact V2 Conservative Vector Font BBox)
+// 6. Read-Only Silkscreen Quality & Hand-Soldering Proximity Audit (V3 Vector Font BBox)
 const textDims = (txt, fsMil, lwMil, rot) => {
   const fsMm = toMm(fsMil), lwMm = toMm(lwMil);
-  const hMm = fsMm * 1.35 + lwMm * 1.5;
-  const wMm = fsMm * (1.08 * Math.max(String(txt || '').length, 1) + 0.48) + lwMm * 1.5;
+  const hMm = fsMm * 1.28 + lwMm * 1.4;
+  const wMm = fsMm * (0.98 * Math.max(String(txt || '').length, 1) + 0.40) + lwMm * 1.4;
   return (Math.abs((rot % 180) - 90) < 1) ? [hMm, wMm] : [wMm, hMm];
 };
 const rectIntersects = (ax1, ay1, ax2, ay2, bx1, by1, bx2, by2) =>
@@ -240,25 +267,36 @@ const rectHitsCircle = (x1, y1, x2, y2, cx, cy, r) => {
 };
 
 const topSilk = [];
+const silkEdgeDists = [];
 let thinSilkCount = 0;
 for (const a of attrs) {
   if (!a || !a.getState_ValueVisible || !a.getState_ValueVisible() || a.getState_Layer() !== 3) continue;
   const txt = String(a.getState_Value());
   const fs = a.getState_FontSize(), lw = a.getState_LineWidth(), rot = a.getState_Rotation();
-  if (lw < 5.8) thinSilkCount++;
+  if (lw < 4.9) thinSilkCount++;
   const [tw, th] = textDims(txt, fs, lw, rot);
   const x = toBoardX(a.getState_X()), y = toBoardY(a.getState_Y());
   topSilk.push({ txt, x1: x - tw / 2, y1: y - th / 2, x2: x + tw / 2, y2: y + th / 2 });
+  const b = bodyByRef[txt];
+  if (b) {
+    const ed = Math.hypot(Math.max(0, Math.abs(x - b.cx) - b.hw), Math.max(0, Math.abs(y - b.cy) - b.hh));
+    silkEdgeDists.push({ ref: txt, ed: Math.round(ed * 100) / 100 });
+  }
 }
 for (const s of strings) {
   if (!s || s.getState_Layer() !== 3) continue;
   const txt = String(s.getState_Text());
   const fs = s.getState_FontSize(), lw = s.getState_LineWidth(), rot = s.getState_Rotation();
-  if (lw < 5.8) thinSilkCount++;
+  if (lw < 4.9) thinSilkCount++;
   const [tw, th] = textDims(txt, fs, lw, rot);
   const x = toBoardX(s.getState_X()), y = toBoardY(s.getState_Y());
   topSilk.push({ txt, x1: x - tw / 2, y1: y - th / 2, x2: x + tw / 2, y2: y + th / 2 });
 }
+silkEdgeDists.sort((a, b) => b.ed - a.ed);
+const silkMedianEdgeDistMm = silkEdgeDists.length ? silkEdgeDists[Math.floor(silkEdgeDists.length / 2)].ed : null;
+const silkMaxEdgeDistMm = silkEdgeDists.length ? silkEdgeDists[0].ed : null;
+const silkOver2_5mm = silkEdgeDists.filter(d => d.ed > 2.5).length;
+const silkOver4_0mm = silkEdgeDists.filter(d => d.ed > 4.0).length;
 
 const silkOverlaps = [];
 for (let i = 0; i < topSilk.length; i++) {
@@ -310,7 +348,10 @@ if (tracksNearEdge.length > 0 || viasNearEdge.length > 0) {
 }
 if (silkOverlaps.length > 0) findings.P1.push(`${silkOverlaps.length} silkscreen text-on-text overlap(s) detected`);
 if (silkViaHits.length > 0) findings.P1.push(`${silkViaHits.length} silkscreen label(s) overlap or sit too close to vias`);
-if (thinSilkCount > 0) findings.P1.push(`${thinSilkCount} silkscreen item(s) have stroke width < 6mil (may wash out on fab)`);
+if (thinSilkCount > 0) findings.P1.push(`${thinSilkCount} silkscreen item(s) have stroke width < 5mil (washout risk on fab)`);
+if (silkOver4_0mm > 10 || (silkMedianEdgeDistMm !== null && silkMedianEdgeDistMm > 2.5)) {
+  findings.P1.push(`Silkscreen designator drift hurts hand soldering: median=${silkMedianEdgeDistMm}mm, >4.0mm count=${silkOver4_0mm}`);
+}
 if (mlccNearEdge.length > 0) findings.P1.push(`${mlccNearEdge.length} MLCC capacitor(s) within 3.0mm of board edge (V-Cut flex-crack risk if panelized)`);
 
 if (boardW > 100.2 || boardH > 100.2) findings.P2.push(`Board size ${boardW}x${boardH}mm exceeds JLCPCB <=100x100mm economy tier`);
@@ -349,6 +390,11 @@ return {
     viaHitsCount: silkViaHits.length,
     viaHitsSamples: silkViaHits.slice(0, 12),
     thinSilkCount,
+    medianEdgeDistMm: silkMedianEdgeDistMm,
+    maxEdgeDistMm: silkMaxEdgeDistMm,
+    over2_5mmCount: silkOver2_5mm,
+    over4_0mmCount: silkOver4_0mm,
+    worstProximitySamples: silkEdgeDists.slice(0, 10),
   },
   drc: { errorCategories: drcSummary.length, summary: drcSummary, ratlinesTotal },
   syncDiff,

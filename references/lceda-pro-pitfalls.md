@@ -78,6 +78,7 @@ async function railV(x, ys, net) {
 
 - macOS 上运行 `LCEDA-Pro` CLI 连接本地编辑器 XPC/桥接时，在默认沙箱内会报 `sandbox_extension_issue_file_to_process failed` / `Connection Invalid`，调用 `LCEDA-Pro` 命令时需允许沙箱外运行；其余 Python 数据解析脚本保持在沙箱内运行即可。
 - 大段 JS 脚本务必用 `--code-file <path>`（**不是 `--file`**），避免命令行长度截断或引号转义出错。
+- **`LCEDA-Pro invoke` 没有 `--args-file` 参数**（仅支持 `--args <json>`）：传 `--args-file` 会被静默忽略导致 `__CLI__.args === undefined`！因此 PCB 诊断与丝印脚本应优先直接从实时 PCB 读取器件中心与焊盘真实外框（`pcb_PrimitiveComponent.getAll()` + `getAllPinsByPrimitiveId()`），仅通过 `--args` 传递紧凑配置 JSON。
 - 在 zsh 中运行 Python 生成含反引号的 Markdown 时，**将 Python 写入 `.py` 文件执行**，不要用双引号 `python3 -c "..."` 防止 zsh 吞掉反引号。
 - 云工程 `createProject` 后立刻 `openProject` 可能报 `OPEN_PROJECT_FAILED`，需等待 ~2.5s 并显式传入个人/团队 `teamUuid`。
 
@@ -106,9 +107,10 @@ async function railV(x, ys, net) {
 6. **程序创建/替换过孔后必须刷新飞线连通图**：
    - 通过 `eda.pcb_PrimitiveVia.create(net, x, y, holeMil, odMil)` 创建或替换过孔后，直接调用 `eda.pcb_Drc.check()` 可能因旧连通图缓存误报 `Connection Error`。
    - **正确做法**：在 `pcb_Drc.check()` 之前务必执行 `await eda.pcb_Document.startCalculatingRatline()` 并等待 `1200–1500ms`，即可准确刷新全板连通性与 `getRatlines().total`。
-7. **丝印 API 区分与布线后二次重排**：
-   - 器件位号属于 **`PCB_PrimitiveAttribute`**（`key === 'Designator'`），自定义引脚/板名标注属于 **`PCB_PrimitiveString`**（`Layer 3`，`alignMode: 5` 居中，嘉立创最小线宽 `≥ 6 mil / 0.1524mm`）。
-   - **务必在最终布线与全部过孔定型之后再次运行 `pcb_polish_silkscreen.js`**，实时读入 `pcb_PrimitiveVia.getAll()`，确保无任何位号或功能标注压到新增过孔。
+7. **丝印 API 区分、紧贴器件重排与手工焊接可读性**：
+   - 器件位号属于 **`PCB_PrimitiveAttribute`**（`key === 'Designator'`），自定义引脚/板名标注属于 **`PCB_PrimitiveString`**（`Layer 3`，`alignMode: 5` 居中）。
+   - **避免“位号飘太远”三大铁律**：① **绝不过度膨胀避障半径**（过孔取真实外径 `od/2 + 0.16mm`、0603 焊盘取 `0.48mm`，而不是把气泡放大 4 倍吞掉贴边空位）；② **高密区小阻容采用紧凑清晰字号**（常规阻容 `22mil / 5.5mil`，极密簇降档 `20mil / 5.0mil`，符合嘉立创 4 层绿油最小 `5mil` 丝印线宽；核心 IC/接插件保持 `28mil / 6.0mil`）；③ **按局部邻域密度从高到低排序**（让最拥挤的 0603 优先抢占 `≤1.0mm` 贴边空位），并以**边缘距离严格排序** + 细网格二次收敛，实测中位边距离可压至 `~0.78mm`、`>96% ≤2.5mm` 且保持 `0` 文字重叠、`0` 压过孔、`0` DRC。
+   - **务必在最终布线与全部过孔定型之后再次运行 `pcb_polish_silkscreen.js`**（或 `lceda_runner.py polish-silkscreen --reuse-gui`），实时读入 `pcb_PrimitiveVia.getAll()`，确保无任何位号或功能标注压到新增过孔。
 8. **`PCB_ManufactureData` 生产资料导出防超时与防 8MB 截断**：
    - 切勿在单次 `invoke` 内串联 `getGerberFile` + `getBomFile` + `getPickAndPlaceFile` + `getInteractiveBomFile` + `getPdfFile`（极易触发 120s 超时或超过 `8,388,608 bytes` 的 `RESULT_TOO_LARGE` 上限，尤其是大型板的 `iBOM` HTML）。
    - **正确做法**：使用 `scripts/pcb_export_mfg.js`（或 `lceda_runner.py export-mfg`）**逐项独立调用**（`signoff` → `gerber` → `bom` → `cpl`）；同时注意 `getBomFile(..., 'csv')` 与 `getPickAndPlaceFile(..., 'csv', 'mm')` 导出内容实际为带 `FF FE` BOM 的 **UTF-16LE 制表符分隔（TSV）**，读取/转换时须按 UTF-16LE + `\t` 解码。

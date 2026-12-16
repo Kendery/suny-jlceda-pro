@@ -383,7 +383,7 @@ def cmd_setup_pcb(a):
 
 def cmd_polish_silkscreen(a):
     cli = detect_cli(a.cli)
-    spec = json.load(open(a.spec, encoding='utf-8'))
+    spec = json.load(open(a.spec, encoding='utf-8')) if a.spec else {}
     sid, owned = resolve_session(cli, a)
     try:
         js_path = os.path.join(SCRIPT_DIR, 'pcb_polish_silkscreen.js')
@@ -516,7 +516,7 @@ def render_pcb_audit_md(rep, title='Existing PCB Read-Only Deep Audit'):
         f'- **Components**: `{c.get("total")}` (`Top: {c.get("top")}` / `Bottom: {c.get("bottom")}`), Fiducials detected: `{c.get("fiducialsDetected")}`',
         f'- **Routing**: `{r.get("tracksTotal")}` tracks (`byLayer={r.get("tracksByLayer")}`), min width `{r.get("minTrackMil")} mil`, vias `{r.get("viasTotal")}` (micro-vias `<0.3mm`: `{r.get("microViasCount")}`)',
         f'- **Pours**: `{rep.get("pours", {}).get("count")}` (dead-copper risk `preserveSilos=true`: `{rep.get("pours", {}).get("deadCopperRiskPours")}`)',
-        f'- **Silkscreen (Top)**: `{sk.get("topCount")}` items — overlaps `{sk.get("overlapsCount")}`, via hits `{sk.get("viaHitsCount")}`, thin `<6mil` `{sk.get("thinSilkCount")}`',
+        f'- **Silkscreen (Top)**: `{sk.get("topCount")}` items — overlaps `{sk.get("overlapsCount")}`, via hits `{sk.get("viaHitsCount")}`, thin `<5mil` `{sk.get("thinSilkCount")}`, median dist `{sk.get("medianEdgeDistMm")} mm` (`>2.5mm`: `{sk.get("over2_5mmCount")}`, `>4mm`: `{sk.get("over4_0mmCount")}`)',
         f'- **Edge Stress**: MLCC `<3mm` from edge `{rep.get("mlccNearEdgeCount")}`, copper `<0.45mm` from edge `tracks={r.get("tracksNearEdgeCount")}, vias={r.get("viasNearEdgeCount")}`',
     ]
     return '\n'.join(lines) + '\n'
@@ -641,8 +641,8 @@ def main():
     p4.add_argument('--reuse-gui', action='store_true', help='Reuse alive user GUI session without closing it')
     p4.set_defaults(func=cmd_setup_pcb)
 
-    psk = sub.add_parser('polish-silkscreen', help='Zero-overlap Designators & pin silkscreen avoiding pads & vias')
-    psk.add_argument('--spec', required=True, help='Layout + optional pin/board silkscreen JSON spec')
+    psk = sub.add_parser('polish-silkscreen', help='V3 tight component-hugging Designators & pin silkscreen (0 overlaps/via hits)')
+    psk.add_argument('--spec', default=None, help='Optional pin/board silkscreen & body-override JSON spec (omit to auto-detect live PCB)')
     psk.add_argument('--project-id', default=None)
     psk.add_argument('--project-path', default=None)
     psk.add_argument('--session', default=None)

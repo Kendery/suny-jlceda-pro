@@ -18,17 +18,18 @@
  *
  * Optional __CLI__.args (all fields optional):
  * {
+ *   "fontFamily": "Arial",                 // "default" (stroke vector) or TrueType e.g. "Arial"
  *   "originMil": [4000, 4000],
  *   "width_mm": 100.0,
  *   "height_mm": 100.0,
- *   "passiveFontMil": 22,
- *   "passiveLineWidthMil": 5.5,
- *   "tightPassiveFontMil": 20,
- *   "tightPassiveLineWidthMil": 5.0,
- *   "coreFontMil": 28,
+ *   "passiveFontMil": 32,                  // auto-defaults: 32 (Arial/TTF) or 22 (default stroke)
+ *   "passiveLineWidthMil": 6.0,
+ *   "tightPassiveFontMil": 28,             // auto-defaults: 28 (Arial/TTF) or 20 (default stroke)
+ *   "tightPassiveLineWidthMil": 6.0,
+ *   "coreFontMil": 40,                     // auto-defaults: 40 (Arial/TTF) or 28 (default stroke)
  *   "coreLineWidthMil": 6.0,
- *   "pinFontMil": 24,
- *   "pinLineWidthMil": 5.5,
+ *   "pinFontMil": 34,                      // auto-defaults: 34 (Arial/TTF) or 24 (default stroke)
+ *   "pinLineWidthMil": 6.0,
  *   "viaClearanceExtraMm": 0.16,
  *   "clearExistingStrings": true,
  *   "hideNonDesignatorAttributes": true,
@@ -36,21 +37,23 @@
  *   "mounting_holes": [{ "x": 4.5, "y": 4.5, "r": 3.4 }],
  *   "fiducials": [{ "x": 10.2, "y": 4.5, "r": 3.1 }],
  *   "pin_labels": [{ "ref": "J1", "pin": "1", "text": "G", "dir": "down", "offset_mm": 3.5 }],
- *   "board_labels": [{ "text": "REV V1.0", "x": 50, "y": 90, "fontSizeMil": 30 }]
+ *   "board_labels": [{ "text": "REV V1.0", "x": 50, "y": 90, "fontSizeMil": 48 }]
  * }
  */
 const spec = (typeof __CLI__ !== 'undefined' && __CLI__.args) ? __CLI__.args : {};
 const MM = 1.0 / 0.0254;
 const toMm = v => v / MM;
 
-const passiveFontMil = spec.passiveFontMil || 22;
-const passiveLwMil = Math.max(5.0, spec.passiveLineWidthMil || 5.5);
-const tightPassiveFontMil = spec.tightPassiveFontMil || 20;
-const tightPassiveLwMil = Math.max(5.0, spec.tightPassiveLineWidthMil || 5.0);
-const coreFontMil = spec.coreFontMil || 28;
+const fontFamily = spec.fontFamily || 'Arial';
+const isTtf = String(fontFamily).toLowerCase() !== 'default';
+const passiveFontMil = spec.passiveFontMil || (isTtf ? 32 : 22);
+const passiveLwMil = Math.max(5.0, spec.passiveLineWidthMil || (isTtf ? 6.0 : 5.5));
+const tightPassiveFontMil = spec.tightPassiveFontMil || (isTtf ? 28 : 20);
+const tightPassiveLwMil = Math.max(5.0, spec.tightPassiveLineWidthMil || (isTtf ? 6.0 : 5.0));
+const coreFontMil = spec.coreFontMil || (isTtf ? 40 : 28);
 const coreLwMil = Math.max(5.0, spec.coreLineWidthMil || 6.0);
-const pinFontMil = spec.pinFontMil || 24;
-const pinLwMil = Math.max(5.0, spec.pinLineWidthMil || 5.5);
+const pinFontMil = spec.pinFontMil || (isTtf ? 34 : 24);
+const pinLwMil = Math.max(5.0, spec.pinLineWidthMil || (isTtf ? 6.0 : 5.5));
 const viaExtraMm = spec.viaClearanceExtraMm ?? 0.16;
 
 let pcbs = [];
@@ -209,10 +212,27 @@ const viaCircles = ((await eda.pcb_PrimitiveVia.getAll().catch(() => [])) || [])
   });
 
 const textBoxes = [];
-const textDims = (txt, fsMil, lwMil, rot) => {
+const ttfCharAdvance = ch => {
+  if ('MWmw'.includes(ch)) return 0.92;
+  if ('Iil.!|'.includes(ch)) return 0.36;
+  if ('0123456789'.includes(ch)) return 0.62;
+  if ('+-=_/ '.includes(ch)) return 0.58;
+  if (ch >= 'A' && ch <= 'Z') return 0.76;
+  return 0.64;
+};
+const textDims = (txt, fsMil, lwMil, rot, ff = fontFamily) => {
   const fsMm = toMm(fsMil), lwMm = toMm(lwMil);
-  const hMm = fsMm * 1.28 + lwMm * 1.4;
-  const wMm = fsMm * (0.98 * Math.max(String(txt || '').length, 1) + 0.40) + lwMm * 1.4;
+  const s = String(txt || '');
+  let wMm, hMm;
+  if (ff && String(ff).toLowerCase() !== 'default') {
+    let adv = 0;
+    for (let i = 0; i < s.length; i++) adv += ttfCharAdvance(s[i]);
+    wMm = fsMm * (Math.max(adv, 0.7) + 0.32);
+    hMm = fsMm * 1.12;
+  } else {
+    hMm = fsMm * 1.28 + lwMm * 1.4;
+    wMm = fsMm * (0.98 * Math.max(s.length, 1) + 0.40) + lwMm * 1.4;
+  }
   return (Math.abs((rot % 180) - 90) < 1) ? [hMm, wMm] : [wMm, hMm];
 };
 const rectIntersects = (ax1, ay1, ax2, ay2, bx1, by1, bx2, by2) =>
@@ -363,7 +383,7 @@ for (const pl of (spec.pin_labels || [])) {
   const slot = findPinOrBoardSlot(pl.text, fsMil, lwMil, pin.x, pin.y, [[dx * off, dy * off, pl.rot ?? 0]], 6.0, pl.ref);
   if (slot) {
     const s = await eda.pcb_PrimitiveString.create(
-      3, rx(slot.x), ry(slot.y), pl.text, 'default', fsMil, lwMil, 5, slot.rot, false, 0, false, false
+      3, rx(slot.x), ry(slot.y), pl.text, fontFamily, fsMil, lwMil, 5, slot.rot, false, 0, false, false
     ).catch(() => null);
     if (s) { commitBox(slot.x, slot.y, slot.tw, slot.th); labelsPlaced.push(`${pl.ref}.${pl.pin}:${pl.text}`); continue; }
   }
@@ -412,7 +432,7 @@ for (const item of desList) {
   if (slot) {
     await eda.pcb_PrimitiveAttribute.modify(item.pid, {
       layer: 3, x: rx(slot.x), y: ry(slot.y),
-      fontSize: fs, lineWidth: lw, rotation: slot.rot, alignMode: 5,
+      fontFamily, fontSize: fs, lineWidth: lw, rotation: slot.rot, alignMode: 5,
       keyVisible: false, valueVisible: true,
     }).catch(() => {});
     const rec = commitBox(slot.x, slot.y, slot.tw, slot.th, item.pid);
@@ -448,7 +468,7 @@ for (const item of farItems) {
   if (best) {
     await eda.pcb_PrimitiveAttribute.modify(item.pid, {
       layer: 3, x: rx(best.cx), y: ry(best.cy),
-      fontSize: fs, lineWidth: lw, rotation: best.rot, alignMode: 5,
+      fontFamily, fontSize: fs, lineWidth: lw, rotation: best.rot, alignMode: 5,
       keyVisible: false, valueVisible: true,
     }).catch(() => {});
     item.rec.x1 = best.cx - best.tw / 2; item.rec.y1 = best.cy - best.th / 2;
@@ -464,7 +484,7 @@ for (const bl of (spec.board_labels || [])) {
   const slot = findPinOrBoardSlot(bl.text, fsMil, lwMil, bl.x, bl.y, [[0, 0, bl.rot ?? 0]], 25.0, null);
   if (slot) {
     const s = await eda.pcb_PrimitiveString.create(
-      3, rx(slot.x), ry(slot.y), bl.text, 'default', fsMil, lwMil, 5, slot.rot, false, 0, false, false
+      3, rx(slot.x), ry(slot.y), bl.text, fontFamily, fsMil, lwMil, 5, slot.rot, false, 0, false, false
     ).catch(() => null);
     if (s) { commitBox(slot.x, slot.y, slot.tw, slot.th); labelsPlaced.push(bl.text); continue; }
   }
@@ -483,7 +503,8 @@ const edgeDists = [];
 for (const a of liveAttrs) {
   if (!a || !a.getState_ValueVisible || !a.getState_ValueVisible() || a.getState_Layer() !== 3) continue;
   const txt = String(a.getState_Value());
-  const [tw, th] = textDims(txt, a.getState_FontSize(), a.getState_LineWidth(), a.getState_Rotation());
+  const ff = a.getState_FontFamily ? String(a.getState_FontFamily() || 'default') : 'default';
+  const [tw, th] = textDims(txt, a.getState_FontSize(), a.getState_LineWidth(), a.getState_Rotation(), ff);
   const x = tx(a.getState_X()), y = ty(a.getState_Y());
   liveItems.push({ txt, x1: x - tw / 2, y1: y - th / 2, x2: x + tw / 2, y2: y + th / 2 });
   const b = bodyByRef[txt];
@@ -495,7 +516,8 @@ for (const a of liveAttrs) {
 for (const s of liveStrs) {
   if (!s || s.getState_Layer() !== 3) continue;
   const txt = String(s.getState_Text());
-  const [tw, th] = textDims(txt, s.getState_FontSize(), s.getState_LineWidth(), s.getState_Rotation());
+  const ff = s.getState_FontFamily ? String(s.getState_FontFamily() || 'default') : 'default';
+  const [tw, th] = textDims(txt, s.getState_FontSize(), s.getState_LineWidth(), s.getState_Rotation(), ff);
   const x = tx(s.getState_X()), y = ty(s.getState_Y());
   liveItems.push({ txt, x1: x - tw / 2, y1: y - th / 2, x2: x + tw / 2, y2: y + th / 2 });
 }
@@ -525,6 +547,7 @@ const rlStat = await eda.pcb_Document.getRatlines().catch(() => null);
 
 return {
   ok: designatorsFallback === 0 && labelsFailed.length === 0 && auditOverlaps.length === 0 && auditViaHits.length === 0,
+  fontFamily,
   board: { widthMm: W, heightMm: H },
   labelsPlaced: labelsPlaced.length,
   labelsFailed,

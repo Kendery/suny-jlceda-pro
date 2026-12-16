@@ -251,11 +251,28 @@ for (const p of pours) {
   });
 }
 
-// 6. Read-Only Silkscreen Quality & Hand-Soldering Proximity Audit (V3 Vector Font BBox)
-const textDims = (txt, fsMil, lwMil, rot) => {
+// 6. Read-Only Silkscreen Quality & Hand-Soldering Proximity Audit (Vector + TrueType/Arial BBox)
+const ttfCharAdvance = ch => {
+  if ('MWmw'.includes(ch)) return 0.92;
+  if ('Iil.!|'.includes(ch)) return 0.36;
+  if ('0123456789'.includes(ch)) return 0.62;
+  if ('+-=_/ '.includes(ch)) return 0.58;
+  if (ch >= 'A' && ch <= 'Z') return 0.76;
+  return 0.64;
+};
+const textDims = (txt, fsMil, lwMil, rot, fontFamily = 'default') => {
   const fsMm = toMm(fsMil), lwMm = toMm(lwMil);
-  const hMm = fsMm * 1.28 + lwMm * 1.4;
-  const wMm = fsMm * (0.98 * Math.max(String(txt || '').length, 1) + 0.40) + lwMm * 1.4;
+  const s = String(txt || '');
+  let wMm, hMm;
+  if (fontFamily && String(fontFamily).toLowerCase() !== 'default') {
+    let adv = 0;
+    for (let i = 0; i < s.length; i++) adv += ttfCharAdvance(s[i]);
+    wMm = fsMm * (Math.max(adv, 0.7) + 0.32);
+    hMm = fsMm * 1.12;
+  } else {
+    hMm = fsMm * 1.28 + lwMm * 1.4;
+    wMm = fsMm * (0.98 * Math.max(s.length, 1) + 0.40) + lwMm * 1.4;
+  }
   return (Math.abs((rot % 180) - 90) < 1) ? [hMm, wMm] : [wMm, hMm];
 };
 const rectIntersects = (ax1, ay1, ax2, ay2, bx1, by1, bx2, by2) =>
@@ -268,13 +285,16 @@ const rectHitsCircle = (x1, y1, x2, y2, cx, cy, r) => {
 
 const topSilk = [];
 const silkEdgeDists = [];
+const silkFonts = {};
 let thinSilkCount = 0;
 for (const a of attrs) {
   if (!a || !a.getState_ValueVisible || !a.getState_ValueVisible() || a.getState_Layer() !== 3) continue;
   const txt = String(a.getState_Value());
+  const ff = a.getState_FontFamily ? String(a.getState_FontFamily() || 'default') : 'default';
   const fs = a.getState_FontSize(), lw = a.getState_LineWidth(), rot = a.getState_Rotation();
+  silkFonts[ff] = (silkFonts[ff] || 0) + 1;
   if (lw < 4.9) thinSilkCount++;
-  const [tw, th] = textDims(txt, fs, lw, rot);
+  const [tw, th] = textDims(txt, fs, lw, rot, ff);
   const x = toBoardX(a.getState_X()), y = toBoardY(a.getState_Y());
   topSilk.push({ txt, x1: x - tw / 2, y1: y - th / 2, x2: x + tw / 2, y2: y + th / 2 });
   const b = bodyByRef[txt];
@@ -286,9 +306,11 @@ for (const a of attrs) {
 for (const s of strings) {
   if (!s || s.getState_Layer() !== 3) continue;
   const txt = String(s.getState_Text());
+  const ff = s.getState_FontFamily ? String(s.getState_FontFamily() || 'default') : 'default';
   const fs = s.getState_FontSize(), lw = s.getState_LineWidth(), rot = s.getState_Rotation();
+  silkFonts[ff] = (silkFonts[ff] || 0) + 1;
   if (lw < 4.9) thinSilkCount++;
-  const [tw, th] = textDims(txt, fs, lw, rot);
+  const [tw, th] = textDims(txt, fs, lw, rot, ff);
   const x = toBoardX(s.getState_X()), y = toBoardY(s.getState_Y());
   topSilk.push({ txt, x1: x - tw / 2, y1: y - th / 2, x2: x + tw / 2, y2: y + th / 2 });
 }
@@ -385,6 +407,7 @@ return {
   mlccNearEdgeSamples: mlccNearEdge.slice(0, 10),
   silkscreen: {
     topCount: topSilk.length,
+    fontFamilies: silkFonts,
     overlapsCount: silkOverlaps.length,
     overlapsSamples: silkOverlaps.slice(0, 12),
     viaHitsCount: silkViaHits.length,

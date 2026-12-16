@@ -230,5 +230,47 @@ class TestExamplesEndToEnd(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(td, 'pcb_4layer_prelayout.html')))
 
 
+class TestPcbAutomationHelpers(unittest.TestCase):
+    def test_utf16le_tsv_and_gerber_zip_inspector(self):
+        sys.path.insert(0, SCRIPTS)
+        import zipfile
+        import lceda_runner as lr
+
+        tsv_text = 'Designator\tFootprint\tLayer\nU1\tLQFP-64\tTopLayer\nR1\tR0603\tTopLayer\n'
+        raw_utf16 = tsv_text.encode('utf-16')
+        rows = lr.decode_lceda_utf16_tsv(raw_utf16)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0], ['Designator', 'Footprint', 'Layer'])
+        self.assertEqual(rows[1][0], 'U1')
+
+        with tempfile.TemporaryDirectory() as td:
+            zp = os.path.join(td, 'sample_gerber.zip')
+            with zipfile.ZipFile(zp, 'w') as zf:
+                for name in (
+                    'Gerber_TopLayer.GTL', 'Gerber_InnerLayer1.G1',
+                    'Gerber_InnerLayer2.G2', 'Gerber_BottomLayer.GBL',
+                    'Gerber_BoardOutlineLayer.GKO', 'Drill_PTH_Through.DRL'
+                ):
+                    zf.writestr(name, 'G04 test*')
+            info = lr.inspect_gerber_zip(zp)
+            self.assertEqual(info['fileCount'], 6)
+            for k, v in info['checks'].items():
+                self.assertTrue(v, f'Expected {k} to be True')
+
+    def test_new_pcb_subcommands_cli_and_js_assets(self):
+        for sub in ('setup-pcb', 'polish-silkscreen', 'export-mfg'):
+            res = run_py('lceda_runner.py', [sub, '--help'])
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn('--reuse-gui', res.stdout)
+
+        for js_name in ('pcb_setup_4layer_rules.js', 'pcb_polish_silkscreen.js', 'pcb_export_mfg.js'):
+            js_path = os.path.join(SCRIPTS, js_name)
+            self.assertTrue(os.path.exists(js_path), f'Missing {js_name}')
+            with open(js_path, encoding='utf-8') as f:
+                src = f.read()
+            self.assertIn('eda.', src)
+            self.assertNotIn('/Users/', src)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

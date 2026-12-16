@@ -15,15 +15,21 @@ Subcommands:
                      then enforce verify_netlist_erc.py gate (0 errors / 0 1-pin nets)
   apply-pcb          Validate layout.json with pcb_prelayout_viewer.py (0-collision gate),
                      then apply outline, holes, fiducials, keepouts & placements to PCB
+  setup-pcb          Apply declarative 4L rules, net classes, diff pairs, moats & pours
+  polish-silkscreen  Reposition all Designators + pin labels cleanly avoiding pads & vias
+  export-mfg         Enforce 0-DRC / 0-ratline sign-off gate and export Gerber, BOM & CPL
 """
 
 import argparse
 import base64
+import csv
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
+import zipfile
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -76,6 +82,62 @@ def close_headless(cli, session_id):
         run_cli(cli, ['session', 'close', '--session', session_id, '--destroy'], timeout=15)
     except Exception as e:
         print(f'[WARN] failed to close session {session_id}: {e}', file=sys.stderr)
+
+
+def detect_active_user_session(cli):
+    """Find an alive GUI user session (origin=='user') to reuse in HALF_OFFLINE/ONLINE mode."""
+    try:
+        sessions = run_cli(cli, ['session', 'list'], timeout=15)
+        items = sessions if isinstance(sessions, list) else sessions.get('sessions', [])
+        for s in items:
+            if s.get('status') == 'alive' and s.get('origin') == 'user' and s.get('sessionId'):
+                return s['sessionId']
+    except Exception:
+        pass
+    return None
+
+
+def resolve_session(cli, args):
+    """Return (session_id, owned_by_script). Never destroys a user GUI session!"""
+    sid = getattr(args, 'session', None)
+    if sid:
+        return sid, False
+    if getattr(args, 'reuse_gui', False):
+        gui_sid = detect_active_user_session(cli)
+        if gui_sid:
+            return gui_sid, False
+    sid = open_headless(cli, getattr(args, 'project_path', None))
+    pid = getattr(args, 'project_id', None)
+    ppath = getattr(args, 'project_path', None)
+    if pid and not ppath:
+        open_cloud_project(cli, sid, pid)
+    return sid, True
+
+
+def decode_lceda_utf16_tsv(raw_bytes):
+    """Decode JLCEDA Pro's UTF-16LE BOM TSV ('csv' export) into clean row lists."""
+    try:
+        text = raw_bytes.decode('utf-16')
+    except Exception:
+        text = raw_bytes.decode('utf-8', errors='replace')
+    return [r for r in csv.reader(io.StringIO(text), delimiter='\t') if any(c.strip() for c in r)]
+
+
+def inspect_gerber_zip(zip_path):
+    """Inspect exported Gerber ZIP archive and verify core copper/mask/outline/drill layers."""
+    entries = []
+    with zipfile.ZipFile(zip_path, 'r') as zf:
+        for zi in zf.infolist():
+            entries.append({'name': zi.filename, 'bytes': zi.file_size})
+    names_upper = [e['name'].upper() for e in entries]
+    checks = {
+        'has_top_copper': any(n.endswith('.GTL') for n in names_upper),
+        'has_bottom_copper': any(n.endswith('.GBL') for n in names_upper),
+        'has_outline': any(n.endswith('.GKO') for n in names_upper),
+        'has_drill': any(n.endswith('.DRL') for n in names_upper),
+        'has_inner_layers': any(n.endswith('.G1') for n in names_upper) and any(n.endswith('.G2') for n in names_upper),
+    }
+    return {'fileCount': len(entries), 'checks': checks, 'files': entries}
 
 
 def open_cloud_project(cli, session_id, project_id):
@@ -298,6 +360,132 @@ def cmd_apply_pcb(a):
             close_headless(cli, created_session)
 
 
+def cmd_setup_pcb(a):
+    cli = detect_cli(a.cli)
+    spec = json.load(open(a.spec, encoding='utf-8'))
+    sid, owned = resolve_session(cli, a)
+    try:
+        js_path = os.path.join(SCRIPT_DIR, 'pcb_setup_4layer_rules.js')
+        res = run_cli(cli, [
+            'invoke', '--session', sid,
+            '--code-file', js_path,
+            '--args', json.dumps(spec, ensure_ascii=False),
+            '--timeout', '120000'
+        ], timeout=130)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+    finally:
+        if owned:
+            close_headless(cli, sid)
+
+
+def cmd_polish_silkscreen(a):
+    cli = detect_cli(a.cli)
+    spec = json.load(open(a.spec, encoding='utf-8'))
+    sid, owned = resolve_session(cli, a)
+    try:
+        js_path = os.path.join(SCRIPT_DIR, 'pcb_polish_silkscreen.js')
+        res = run_cli(cli, [
+            'invoke', '--session', sid,
+            '--code-file', js_path,
+            '--args', json.dumps(spec, ensure_ascii=False),
+            '--timeout', '120000'
+        ], timeout=130)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+    finally:
+        if owned:
+            close_headless(cli, sid)
+
+
+def cmd_export_mfg(a):
+    cli = detect_cli(a.cli)
+    os.makedirs(a.out_dir, exist_ok=True)
+    js_path = os.path.join(SCRIPT_DIR, 'pcb_export_mfg.js')
+    sid, owned = resolve_session(cli, a)
+    report = {'signOff': None, 'written': {}, 'errors': {}, 'tsvChecks': {}, 'gerberInspect': None}
+    try:
+        def call_mode(mode, timeout_s=60):
+            return run_cli(cli, [
+                'invoke', '--session', sid,
+                '--code-file', js_path,
+                '--args', json.dumps({'mode': mode, 'prefix': a.prefix}, ensure_ascii=False),
+                '--timeout', str(timeout_s * 1000)
+            ], timeout=timeout_s + 15)
+
+        sign_off = call_mode('signoff', timeout_s=45)
+        report['signOff'] = sign_off
+        if (sign_off.get('drcErrorCategories', 0) > 0 or sign_off.get('ratlinesTotal', 0) > 0) and not a.allow_drc_errors:
+            print('BLOCKED: PCB DRC sign-off failed (errors or unrouted ratlines > 0). Pass --allow-drc-errors to override.', file=sys.stderr)
+            print(json.dumps(sign_off, ensure_ascii=False, indent=2), file=sys.stderr)
+            sys.exit(2)
+
+        def save_b64(item, fname):
+            raw = base64.b64decode(item['b64'])
+            p = os.path.join(a.out_dir, fname)
+            with open(p, 'wb') as f:
+                f.write(raw)
+            return p, len(raw)
+
+        # Gerber ZIP
+        gv = call_mode('gerber', timeout_s=75)
+        if gv and gv.get('b64'):
+            gp, gb = save_b64(gv, f'{a.prefix}_Gerber.zip')
+            report['written']['gerber_zip'] = {'file': os.path.basename(gp), 'bytes': gb}
+            report['gerberInspect'] = inspect_gerber_zip(gp)
+
+        # BOM (XLSX + UTF-16LE TSV -> UTF-8 CSV)
+        bv = call_mode('bom', timeout_s=45)
+        if bv and bv.get('xlsx') and bv['xlsx'].get('b64'):
+            p, b = save_b64(bv['xlsx'], f'{a.prefix}_BOM.xlsx')
+            report['written']['bom_xlsx'] = {'file': os.path.basename(p), 'bytes': b}
+        if bv and bv.get('csv') and bv['csv'].get('b64'):
+            raw_tsv = base64.b64decode(bv['csv']['b64'])
+            rows = decode_lceda_utf16_tsv(raw_tsv)
+            csv_p = os.path.join(a.out_dir, f'{a.prefix}_BOM_UTF8.csv')
+            with open(csv_p, 'w', encoding='utf-8-sig', newline='') as f:
+                csv.writer(f).writerows(rows)
+            report['written']['bom_utf8_csv'] = {'file': os.path.basename(csv_p), 'rows': len(rows)}
+            report['tsvChecks']['bom'] = {'dataRows': max(0, len(rows) - 1)}
+
+        # CPL (XLSX + UTF-16LE TSV -> UTF-8 CSV)
+        cv = call_mode('cpl', timeout_s=45)
+        if cv and cv.get('xlsx') and cv['xlsx'].get('b64'):
+            p, b = save_b64(cv['xlsx'], f'{a.prefix}_CPL.xlsx')
+            report['written']['cpl_xlsx'] = {'file': os.path.basename(p), 'bytes': b}
+        if cv and cv.get('csv') and cv['csv'].get('b64'):
+            raw_tsv = base64.b64decode(cv['csv']['b64'])
+            rows = decode_lceda_utf16_tsv(raw_tsv)
+            csv_p = os.path.join(a.out_dir, f'{a.prefix}_CPL_UTF8.csv')
+            with open(csv_p, 'w', encoding='utf-8-sig', newline='') as f:
+                csv.writer(f).writerows(rows)
+            report['written']['cpl_utf8_csv'] = {'file': os.path.basename(csv_p), 'rows': len(rows)}
+            report['tsvChecks']['cpl'] = {'dataRows': max(0, len(rows) - 1)}
+
+        if a.with_ibom:
+            try:
+                iv = call_mode('ibom', timeout_s=45)
+                if iv and iv.get('b64'):
+                    p, b = save_b64(iv, f'{a.prefix}_iBOM.html')
+                    report['written']['ibom_html'] = {'file': os.path.basename(p), 'bytes': b}
+            except Exception as e:
+                report['errors']['ibom'] = str(e)
+
+        if a.with_pdf:
+            try:
+                pv = call_mode('pdf', timeout_s=45)
+                if pv and pv.get('b64'):
+                    p, b = save_b64(pv, f'{a.prefix}_PCB.pdf')
+                    report['written']['pcb_pdf'] = {'file': os.path.basename(p), 'bytes': b}
+            except Exception as e:
+                report['errors']['pdf'] = str(e)
+
+        with open(os.path.join(a.out_dir, f'{a.prefix}_DRC_SignOff.json'), 'w', encoding='utf-8') as f:
+            json.dump(report, f, ensure_ascii=False, indent=2)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    finally:
+        if owned:
+            close_headless(cli, sid)
+
+
 def main():
     p = argparse.ArgumentParser(description='SunY JLCEDA Pro Unified CLI Runner')
     p.add_argument('--cli', default=None, help='Explicit path to LCEDA-Pro / easyeda-pro binary')
@@ -343,6 +531,34 @@ def main():
     pp.add_argument('--clear-regions', action='store_true')
     pp.add_argument('--force-ignore-collisions', action='store_true')
     pp.set_defaults(func=cmd_apply_pcb)
+
+    p4 = sub.add_parser('setup-pcb', help='Apply declarative 4L stackup, rules, net classes, moats & pours')
+    p4.add_argument('--spec', required=True, help='Declarative 4L rules/pours JSON spec')
+    p4.add_argument('--project-id', default=None)
+    p4.add_argument('--project-path', default=None)
+    p4.add_argument('--session', default=None)
+    p4.add_argument('--reuse-gui', action='store_true', help='Reuse alive user GUI session without closing it')
+    p4.set_defaults(func=cmd_setup_pcb)
+
+    psk = sub.add_parser('polish-silkscreen', help='Zero-overlap Designators & pin silkscreen avoiding pads & vias')
+    psk.add_argument('--spec', required=True, help='Layout + optional pin/board silkscreen JSON spec')
+    psk.add_argument('--project-id', default=None)
+    psk.add_argument('--project-path', default=None)
+    psk.add_argument('--session', default=None)
+    psk.add_argument('--reuse-gui', action='store_true', help='Reuse alive user GUI session without closing it')
+    psk.set_defaults(func=cmd_polish_silkscreen)
+
+    pm = sub.add_parser('export-mfg', help='Enforce 0-DRC sign-off gate and export Gerber ZIP, BOM & CPL')
+    pm.add_argument('--out-dir', required=True)
+    pm.add_argument('--prefix', default='Board')
+    pm.add_argument('--project-id', default=None)
+    pm.add_argument('--project-path', default=None)
+    pm.add_argument('--session', default=None)
+    pm.add_argument('--reuse-gui', action='store_true', help='Reuse alive user GUI session without closing it')
+    pm.add_argument('--allow-drc-errors', action='store_true')
+    pm.add_argument('--with-ibom', action='store_true')
+    pm.add_argument('--with-pdf', action='store_true')
+    pm.set_defaults(func=cmd_export_mfg)
 
     args = p.parse_args()
     args.func(args)

@@ -37,11 +37,14 @@ suny-jlceda-pro/
 │   ├── schematic-audit-checklist.md      # 原理图证据驱动 P0/P1 独立审核清单
 │   └── pcb-layout-emi-checklist.md       # PCB 功率/混合信号/EMI/安规/DFT/DFA 签收清单
 ├── scripts/
-│   ├── lceda_runner.py                   # 跨平台统一 CLI 编排器（建工程/画图/持久化验证/导出/PCB回写）
+│   ├── lceda_runner.py                   # 跨平台统一 CLI 编排器（建工程/画图/持久化/PCB规则/丝印/生产导出）
 │   ├── sch_hybrid_engine.js              # 嘉立创 v4.1.x 原理图声明式混合写盘引擎（支持符号引脚引用）
 │   ├── sch_export_erc_bom.js             # ERC + Protel2 网表 + BOM 导出脚本
 │   ├── sch_export_png.js                 # 分页高清 PNG 导出脚本（规避 8MB 上限）
 │   ├── pcb_apply_prelayout.js            # HTML 预布局 JSON 自动回写嘉立创 PCB（板框/螺孔/Mark/禁布/器件）
+│   ├── pcb_setup_4layer_rules.js         # 4 层板叠层、DRC 规则预设、网络类/差分对、禁铜隔离槽与覆铜配置
+│   ├── pcb_polish_silkscreen.js          # 零重叠位号与接插件逐脚功能丝印引擎（自动避让焊盘与全部过孔）
+│   ├── pcb_export_mfg.js                 # 0-DRC 签收门禁 + 逐项无超时 Gerber/BOM/CPL 生产包导出
 │   ├── hw_calc.py                        # 确定性硬件工程计算器（8 个子命令）
 │   ├── verify_netlist_erc.py             # ERC + Protel2 零单引脚门禁校验
 │   ├── split_inventory_bom.py            # 库存出库 vs 立创采购单自动拆分
@@ -111,11 +114,14 @@ python3 tests/test_tools.py -v
 python3 examples/case2_fault_injection_suite/run_fault_suite.py
 python3 examples/case3_industrial_24v_thermal_ctrl/run_case3_verify.py --out-dir /tmp/case3_out
 
-# 9. 一键端到端驱动嘉立创 EDA（探测 / 建工程 / 混合画图+持久化验证 / 导出门禁 / PCB 回写）
+# 9. 一键端到端驱动嘉立创 EDA（支持 --reuse-gui 复用桌面半离线/在线会话）
 python3 scripts/lceda_runner.py detect
 python3 scripts/lceda_runner.py draw-sch --project-id <UUID> --spec examples/case1_typec_3v3_miniboard/sch_spec.json --verify-persistence
 python3 scripts/lceda_runner.py export-verify --project-id <UUID> --out-dir ./out --prefix Case1
 python3 scripts/lceda_runner.py apply-pcb --project-id <UUID> --spec examples/case1_typec_3v3_miniboard/pcb_layout.json --out-dir ./out --import-changes --clear-outline --clear-regions
+python3 scripts/lceda_runner.py setup-pcb --reuse-gui --spec rules_4l.json
+python3 scripts/lceda_runner.py polish-silkscreen --reuse-gui --spec layout_and_silk.json
+python3 scripts/lceda_runner.py export-mfg --reuse-gui --out-dir ./mfg_out --prefix MyBoard
 ```
 
 ---

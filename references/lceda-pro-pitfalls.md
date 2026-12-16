@@ -80,3 +80,35 @@ async function railV(x, ys, net) {
 - 大段 JS 脚本务必用 `--code-file <path>`（**不是 `--file`**），避免命令行长度截断或引号转义出错。
 - 在 zsh 中运行 Python 生成含反引号的 Markdown 时，**将 Python 写入 `.py` 文件执行**，不要用双引号 `python3 -c "..."` 防止 zsh 吞掉反引号。
 - 云工程 `createProject` 后立刻 `openProject` 可能报 `OPEN_PROJECT_FAILED`，需等待 ~2.5s 并显式传入个人/团队 `teamUuid`。
+
+---
+
+## 6. 4 层 PCB 自动化、极速布线引擎与生产导出实战避坑（`v4.1.128` 实测）
+
+以下条目均来自 `JLCEDA Pro v4.1.128`（`HALF_OFFLINE` / `ONLINE` 模式）端到端完成 221 器件 4 层板达到 **0 DRC / 0 飞线 / 完整 17 文件 Gerber+BOM+CPL 导出** 过程中的实测总结：
+
+1. **半离线 / 在线模式下复用用户 GUI 会话（切勿强开第二个无头会话）**：
+   - 若用户已在桌面客户端打开目标工程，强行新开无头会话并发打开同一工程易触发 `PCB_DOCUMENT_NOT_READY` 或文档锁冲突。
+   - **正确做法**：先执行 `LCEDA-Pro session list` 检测 `origin === "user" && status === "alive"` 的活动会话，通过 `--session <userSid>`（或 `lceda_runner.py --reuse-gui`）直接协同操作，且**绝不关闭或销毁用户的 GUI 会话**。
+2. **`PCB_Drc.overwriteCurrentRuleConfiguration()` 必须传 `.config` 内层对象**：
+   - `const curCfg = await eda.pcb_Drc.getCurrentRuleConfiguration()` 返回 `{ name, config }` 包装体；直接传 `curCfg` 会静默返回 `false`！
+   - **正确做法**：修改 `curCfg.config.Physics.{Track, 'Differential Pair', 'Via Size'}` 后，调用 `overwriteCurrentRuleConfiguration(curCfg.config)` 并配合 `saveRuleConfiguration(curCfg.config, 'CustomRuleName', true)` 持久化命名规则集。
+3. **跨隔离槽器件（如隔离 RS485/光耦/数字隔离器）的禁布区规则与引脚方向校验**：
+   - 在跨槽器件正下方挖空四层铜皮时，`PCB_PrimitiveRegion.create(12, poly, [5, 6, 7, 8], name, 10, false)` **必须省略规则 `2` (`NO_COMPONENTS`)**，否则会报 `Device to Prohibited Region` DRC 错误；规则 `[5,6,7,8]` 即可同时切穿 Top/Inner1/Inner2/Bottom 四层铜皮并禁止走线/过孔穿越。
+   - 隔离槽方向**绝不可按封装外框猜测**，必须先调用 `getAllPinsByPrimitiveId()` 读取两侧引脚真实坐标（旋转 90° 后逻辑侧与隔离侧轴向会翻转），将隔离槽严格居中于两侧引脚排之间（距引脚 `≥ 1.5mm`）。
+4. **`ULTRA_FAST` 自动布线引擎（`optimization: 2`）四层板四条铁律**：
+   - **布线前务必先删铺铜**：`Bottom (2)` / 内电层的实心铺铜会被 `ULTRA_FAST` 视为不可穿越障碍物，导致无法使用底层；必须先 `pcb_PrimitivePour.delete(...)` 清空铺铜，布线完成后再重建并 `rebuildAllCopperRegions()`。
+   - **避免 `"top and bottom layer must be signal layers"` 报错**：引擎按层号校验信号层属性，若对 `Inner1 (15)` / `Inner2 (16)` 传入 `use: 'plane'` 或 `'none'` 会导致 Worker 失败；正确配置为 4 层均传 `use: 'signal'`，对 `15`/`16` 设置高代价（`cost: 15..20`）并在 `classes[].layers` 中限定信号走 `[1, 2]` 或 `[1, 2, 16]`，同时用 `skipNets` 跳过由内电层承接的电源/地网络。
+   - **网格步长与非阻塞轮询**：默认 `1.9685 mil` 网格极慢，设为 `grid: { pitch: 5.0 }`（`0.127mm`）提速 5–10 倍且保持 45° 走线质量；先用内层扇出过孔连接平面网络，再针对少量被阻挡的残余网络做局部 **Rip-Up & Reroute**（仅拆 2–4 个紧邻阻挡网络 + `skipNets` 跳过其余已布通网络 + `keepExisting: true`），通常 5–15 秒即可清零全部飞线。
+   - **异形多边形焊盘与异形槽孔保护**：大功率 PDFN5x6 / D2PAK 漏极铜片焊盘或 USB-C 槽孔外壳焊盘在 `ULTRA_FAST` 粗网格下可能被低估外框导致 `SMD Pad to Track` 违规；可在布线期间在对应位置临时加设 `Layer 1` / `Layer 12` 禁布区 `[5, 7]`，布线后删除，或直接在功率焊盘内打合规过孔直连内电层。
+5. **`eda.pcb_PrimitivePad.getAll()` 包含全部器件焊盘（不只是独立安装孔！）**：
+   - 在脚本中计算过孔/走线避障时，切勿将 `pcb_PrimitivePad.getAll()` 当成“仅独立安装孔”并赋予大半径（如 `3.5mm`），否则会给全板几百颗器件焊盘套上不可穿越气泡导致扇出失败；应通过 `pcb_PrimitiveComponent.getAllPinsByPrimitiveId()` 获取真实器件焊盘，安装孔与 Mark 点单独按设计坐标录入。
+6. **程序创建/替换过孔后必须刷新飞线连通图**：
+   - 通过 `eda.pcb_PrimitiveVia.create(net, x, y, holeMil, odMil)` 创建或替换过孔后，直接调用 `eda.pcb_Drc.check()` 可能因旧连通图缓存误报 `Connection Error`。
+   - **正确做法**：在 `pcb_Drc.check()` 之前务必执行 `await eda.pcb_Document.startCalculatingRatline()` 并等待 `1200–1500ms`，即可准确刷新全板连通性与 `getRatlines().total`。
+7. **丝印 API 区分与布线后二次重排**：
+   - 器件位号属于 **`PCB_PrimitiveAttribute`**（`key === 'Designator'`），自定义引脚/板名标注属于 **`PCB_PrimitiveString`**（`Layer 3`，`alignMode: 5` 居中，嘉立创最小线宽 `≥ 6 mil / 0.1524mm`）。
+   - **务必在最终布线与全部过孔定型之后再次运行 `pcb_polish_silkscreen.js`**，实时读入 `pcb_PrimitiveVia.getAll()`，确保无任何位号或功能标注压到新增过孔。
+8. **`PCB_ManufactureData` 生产资料导出防超时与防 8MB 截断**：
+   - 切勿在单次 `invoke` 内串联 `getGerberFile` + `getBomFile` + `getPickAndPlaceFile` + `getInteractiveBomFile` + `getPdfFile`（极易触发 120s 超时或超过 `8,388,608 bytes` 的 `RESULT_TOO_LARGE` 上限，尤其是大型板的 `iBOM` HTML）。
+   - **正确做法**：使用 `scripts/pcb_export_mfg.js`（或 `lceda_runner.py export-mfg`）**逐项独立调用**（`signoff` → `gerber` → `bom` → `cpl`）；同时注意 `getBomFile(..., 'csv')` 与 `getPickAndPlaceFile(..., 'csv', 'mm')` 导出内容实际为带 `FF FE` BOM 的 **UTF-16LE 制表符分隔（TSV）**，读取/转换时须按 UTF-16LE + `\t` 解码。

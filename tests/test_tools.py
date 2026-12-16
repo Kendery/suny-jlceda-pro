@@ -298,5 +298,100 @@ class TestPcbAutomationHelpers(unittest.TestCase):
             self.assertIn('viaMm', data)
 
 
+class TestExistingBoardAuditors(unittest.TestCase):
+    def test_sch_audit_topology_faults_and_clean(self):
+        with tempfile.TemporaryDirectory() as td:
+            bad_nl = os.path.join(td, 'bad.net')
+            bad_bom = os.path.join(td, 'bad_bom.csv')
+            bad_md = os.path.join(td, 'bad.md')
+            with open(bad_nl, 'w', encoding='utf-8') as f:
+                f.write(
+                    '(\n+3.3V\nU1-1 STM32-VDD\nU2-1 SOIC-8-VCC\n)\n'
+                    '(\nGND\nU1-2 STM32-VSS\nU2-2 SOIC-8-GND\nJ1-1 USB-C-GND\n)\n'
+                    '(\nI2C1_SCL\nU1-3 STM32-PB6\nU2-3 SOIC-8-SCL\n)\n'
+                    '(\nUSB_CC1\nJ1-2 USB-C-CC1\nU1-4 STM32-PA0\n)\n'
+                    '(\nFLOATING_SIG\nU1-5 STM32-PA1\n)\n'
+                )
+            with open(bad_bom, 'w', encoding='utf-8') as f:
+                f.write(
+                    'No.,Quantity,Designator,Footprint,Value,Supplier Part\n'
+                    '1,1,U1,LQFP-64,STM32,C10001\n'
+                    '2,1,U2,SOIC-8,IC,\n'
+                    '3,1,J1,USB-C,USB,C10003\n'
+                    '4,1,R1,R0603,10k,C25804\n'
+                    '5,1,R2,R0603,10k,C25804\n'
+                )
+            r_bad = run_py('sch_audit_topology.py', [bad_nl, '--bom', bad_bom, '--md-out', bad_md])
+            self.assertEqual(r_bad.returncode, 2)
+            out = json.loads(r_bad.stdout)
+            self.assertTrue(any('USB-C line USB_CC1' in x for x in out['findings']['P0']))
+            self.assertTrue(any('single-pin' in x for x in out['findings']['P0']))
+            self.assertTrue(any('0 decoupling capacitors' in x for x in out['findings']['P1']))
+            self.assertTrue(any('I2C line I2C1_SCL' in x for x in out['findings']['P1']))
+            self.assertTrue(any('duplicate passive' in x for x in out['findings']['P2']))
+            self.assertTrue(os.path.exists(bad_md))
+
+            good_nl = os.path.join(td, 'good.net')
+            with open(good_nl, 'w', encoding='utf-8') as f:
+                f.write(
+                    '(\n+3.3V\nU1-1 STM32-VDD\nU2-1 IC-VCC\nC1-1 100nF\nR1-1 4.7k\n)\n'
+                    '(\nGND\nU1-2 STM32-VSS\nU2-2 IC-GND\nC1-2 100nF\nR2-2 5.1k\nJ1-1 USB-C\n)\n'
+                    '(\nI2C1_SCL\nU1-3 STM32-SCL\nU2-3 IC-SCL\nR1-2 4.7k\n)\n'
+                    '(\nUSB_CC1\nJ1-2 USB-C\nR2-1 5.1k\n)\n'
+                )
+            r_good = run_py('sch_audit_topology.py', [good_nl])
+            self.assertEqual(r_good.returncode, 0, r_good.stdout + r_good.stderr)
+            self.assertEqual(json.loads(r_good.stdout)['score'], 100)
+
+    def test_audit_mfg_package_faults_and_clean(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as td:
+            bad_zip = os.path.join(td, 'bad.zip')
+            with zipfile.ZipFile(bad_zip, 'w') as zf:
+                zf.writestr('Gerber_TopLayer.GTL', 'G04 top*')
+                zf.writestr('Gerber_BottomLayer.GBL', '')
+            bad_bom = os.path.join(td, 'bom.csv')
+            bad_cpl = os.path.join(td, 'cpl.csv')
+            with open(bad_bom, 'w', encoding='utf-8') as f:
+                f.write('No.,Quantity,Designator,Supplier Part\n1,2,"R1,R2",C25804\n2,1,R3,\n')
+            with open(bad_cpl, 'w', encoding='utf-8') as f:
+                f.write('Designator,Mid X,Mid Y,Layer\nR1,10.0mm,10.0mm,TopLayer\nR2,10.05mm,10.0mm,TopLayer\nR4,20.0mm,20.0mm,BottomLayer\n')
+            r_bad = run_py('audit_mfg_package.py', ['--gerber', bad_zip, '--bom', bad_bom, '--cpl', bad_cpl])
+            self.assertEqual(r_bad.returncode, 2)
+            out = json.loads(r_bad.stdout)
+            self.assertTrue(any('Board Outline' in x for x in out['findings']['P0']))
+            self.assertTrue(any('coordinate collision' in x for x in out['findings']['P0']))
+            self.assertTrue(any('Bottom-side part' in x for x in out['findings']['P2']))
+
+            good_zip = os.path.join(td, 'good.zip')
+            with zipfile.ZipFile(good_zip, 'w') as zf:
+                for fn in (
+                    'Gerber_TopLayer.GTL', 'Gerber_BottomLayer.GBL',
+                    'Gerber_InnerLayer1.G1', 'Gerber_InnerLayer2.G2',
+                    'Gerber_TopSolderMaskLayer.GTS', 'Gerber_BottomSolderMaskLayer.GBS',
+                    'Gerber_TopSilkscreenLayer.GTO', 'Gerber_BoardOutlineLayer.GKO',
+                    'Drill_PTH_Through.DRL'
+                ):
+                    zf.writestr(fn, 'G04 ok*')
+            good_bom = os.path.join(td, 'gbom.csv')
+            good_cpl = os.path.join(td, 'gcpl.csv')
+            with open(good_bom, 'w', encoding='utf-8') as f:
+                f.write('No.,Quantity,Designator,Supplier Part\n1,2,"R1,R2",C25804\n')
+            with open(good_cpl, 'w', encoding='utf-8') as f:
+                f.write('Designator,Mid X,Mid Y,Layer\nR1,10.0mm,10.0mm,TopLayer\nR2,20.0mm,10.0mm,TopLayer\n')
+            r_good = run_py('audit_mfg_package.py', ['--gerber', good_zip, '--bom', good_bom, '--cpl', good_cpl])
+            self.assertEqual(r_good.returncode, 0, r_good.stdout + r_good.stderr)
+            self.assertEqual(json.loads(r_good.stdout)['score'], 100)
+
+    def test_audit_subcommands_cli_and_readonly_guard(self):
+        for sub in ('audit-pcb', 'audit-sch', 'audit-mfg'):
+            res = run_py('lceda_runner.py', [sub, '--help'])
+            self.assertEqual(res.returncode, 0, res.stderr)
+        with open(os.path.join(SCRIPTS, 'pcb_audit_board.js'), encoding='utf-8') as f:
+            src = f.read()
+        for forbidden in ('.create(', '.modify(', '.delete(', '.save(', 'rebuildAllCopperRegions'):
+            self.assertNotIn(forbidden, src, f'Read-only pcb_audit_board.js must not call {forbidden}')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

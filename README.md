@@ -45,6 +45,9 @@ suny-jlceda-pro/
 │   ├── pcb_setup_4layer_rules.js         # 4 层板叠层、DRC 规则预设、网络类/差分对、禁铜隔离槽与覆铜配置
 │   ├── pcb_polish_silkscreen.js          # 零重叠位号与接插件逐脚功能丝印引擎（自动避让焊盘与全部过孔）
 │   ├── pcb_export_mfg.js                 # 0-DRC 签收门禁 + 逐项无超时 Gerber/BOM/CPL 生产包导出
+│   ├── pcb_audit_board.js                # 存量 PCB 严格只读深度体检（板框/孤铜/板边/丝印/同步/P0-P2评分）
+│   ├── sch_audit_topology.py             # 现成原理图网表拓扑、电源树、MCU/I2C/USB-C/MOS 规则与 BOM 审计
+│   ├── audit_mfg_package.py              # 离线生产包体检器（无需 EDA：Gerber 层校验 + BOM/CPL 1:1 碰撞体检）
 │   ├── presets/                          # 通用 4 层规则预设模板（标准 Sig-GND-PWR-Sig 与 Rick Hartley 双地层）
 │   ├── hw_calc.py                        # 确定性硬件工程计算器（9 个子命令，含 IPC-2221 爬电间隙）
 │   ├── verify_netlist_erc.py             # ERC + Protel2 零单引脚门禁校验
@@ -85,6 +88,7 @@ git clone https://github.com/Kendery/suny-jlceda-pro.git .agents/skills/suny-jlc
 - **画原理图**：`使用 suny-jlceda-pro 技能，结合我目录里的需求文档和库存表，先做方案规划和关键参数计算，再画原理图。`
 - **打磨/审核原理图**：`按 suny-jlceda-pro 规范重构连续主干走线、跑 ERC 门禁，并启动独立审核排查 P0/P1 风险。`
 - **做 PCB 预布局与 DFM**：`按 suny-jlceda-pro 进行 4 层板分区规划，先生成 HTML 预布局图确认净空与碰撞，再转嘉立创 PCB。`
+- **体检现有/开源板子（只读审计）**：`用 suny-jlceda-pro 只读分析我当前打开的原理图与 PCB（或这包 Gerber/BOM/CPL），输出 P0/P1/P2 风险与降本报告，先不要修改原工程。`
 
 ### 3. 脚本命令行速查
 
@@ -124,6 +128,11 @@ python3 scripts/lceda_runner.py apply-pcb --project-id <UUID> --spec examples/ca
 python3 scripts/lceda_runner.py setup-pcb --reuse-gui --spec rules_4l.json
 python3 scripts/lceda_runner.py polish-silkscreen --reuse-gui --spec layout_and_silk.json
 python3 scripts/lceda_runner.py export-mfg --reuse-gui --out-dir ./mfg_out --prefix MyBoard
+
+# 10. 存量/第三方原理图、PCB 与离线生产包严格只读深度体检（输出 JSON + Markdown P0/P1/P2 报告）
+python3 scripts/lceda_runner.py audit-sch --netlist Project_Netlist.net --bom Project_BOM.csv --md-out sch_audit.md
+python3 scripts/lceda_runner.py audit-pcb --reuse-gui --netlist Project_Netlist.net --md-out pcb_audit.md
+python3 scripts/lceda_runner.py audit-mfg --gerber Board_Gerber.zip --bom Board_BOM.csv --cpl Board_CPL.csv --md-out mfg_audit.md
 ```
 
 ---

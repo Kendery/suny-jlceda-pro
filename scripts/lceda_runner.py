@@ -18,6 +18,9 @@ Subcommands:
   setup-pcb          Apply declarative 4L rules, net classes, diff pairs, moats & pours
   polish-silkscreen  Reposition all Designators + pin labels cleanly avoiding pads & vias
   export-mfg         Enforce 0-DRC / 0-ratline sign-off gate and export Gerber, BOM & CPL
+  audit-pcb          Read-only deep PCB diagnostics (DFM/EMI/edge/dead-copper/silkscreen/sync)
+  audit-sch          Read-only existing schematic topology, circuit rules & BOM audit
+  audit-mfg          Offline Gerber ZIP + BOM + CPL manufacturing package audit
 """
 
 import argparse
@@ -486,6 +489,104 @@ def cmd_export_mfg(a):
             close_headless(cli, sid)
 
 
+def render_pcb_audit_md(rep, title='Existing PCB Read-Only Deep Audit'):
+    b = rep.get('board', {})
+    c = rep.get('components', {})
+    r = rep.get('routing', {})
+    sk = rep.get('silkscreen', {})
+    d = rep.get('drc', {})
+    lines = [
+        f'# {title}',
+        '',
+        f'> **Health Score**: `{rep.get("score", 0)} / 100` | **Size**: `{b.get("widthMm")} × {b.get("heightMm")} mm` | **DRC Cats**: `{d.get("errorCategories")}` | **Unrouted**: `{d.get("ratlinesTotal")}` | **Read-Only**: `true`',
+        '',
+        '## 1. Findings (P0 / P1 / P2)',
+    ]
+    for sev in ('P0', 'P1', 'P2'):
+        items = rep.get('findings', {}).get(sev, [])
+        lines.append(f'### {sev} ({len(items)})')
+        if not items:
+            lines.append('- None (PASS)')
+        else:
+            for it in items:
+                lines.append(f'- {it}')
+    lines += [
+        '',
+        '## 2. Key Board Metrics',
+        f'- **Components**: `{c.get("total")}` (`Top: {c.get("top")}` / `Bottom: {c.get("bottom")}`), Fiducials detected: `{c.get("fiducialsDetected")}`',
+        f'- **Routing**: `{r.get("tracksTotal")}` tracks (`byLayer={r.get("tracksByLayer")}`), min width `{r.get("minTrackMil")} mil`, vias `{r.get("viasTotal")}` (micro-vias `<0.3mm`: `{r.get("microViasCount")}`)',
+        f'- **Pours**: `{rep.get("pours", {}).get("count")}` (dead-copper risk `preserveSilos=true`: `{rep.get("pours", {}).get("deadCopperRiskPours")}`)',
+        f'- **Silkscreen (Top)**: `{sk.get("topCount")}` items — overlaps `{sk.get("overlapsCount")}`, via hits `{sk.get("viaHitsCount")}`, thin `<6mil` `{sk.get("thinSilkCount")}`',
+        f'- **Edge Stress**: MLCC `<3mm` from edge `{rep.get("mlccNearEdgeCount")}`, copper `<0.45mm` from edge `tracks={r.get("tracksNearEdgeCount")}, vias={r.get("viasNearEdgeCount")}`',
+    ]
+    return '\n'.join(lines) + '\n'
+
+
+def cmd_audit_pcb(a):
+    cli = detect_cli(a.cli)
+    js_args = {}
+    if a.netlist:
+        sys.path.insert(0, SCRIPT_DIR)
+        import sch_audit_topology as sat
+        nl_text, _ = sat.load_netlist_text(a.netlist)
+        _, refs = sat.parse_protel2_netlist(nl_text)
+        js_args['schDesignators'] = sorted(refs)
+
+    sid, owned = resolve_session(cli, a)
+    try:
+        js_path = os.path.join(SCRIPT_DIR, 'pcb_audit_board.js')
+        res = run_cli(cli, [
+            'invoke', '--session', sid,
+            '--code-file', js_path,
+            '--args', json.dumps(js_args, ensure_ascii=False),
+            '--timeout', '90000'
+        ], timeout=100)
+        if a.json_out:
+            os.makedirs(os.path.dirname(os.path.abspath(a.json_out)), exist_ok=True)
+            with open(a.json_out, 'w', encoding='utf-8') as f:
+                json.dump(res, f, ensure_ascii=False, indent=2)
+        if a.md_out:
+            os.makedirs(os.path.dirname(os.path.abspath(a.md_out)), exist_ok=True)
+            with open(a.md_out, 'w', encoding='utf-8') as f:
+                f.write(render_pcb_audit_md(res, a.title))
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        if res.get('findings', {}).get('P0') and not a.no_fail:
+            sys.exit(2)
+    finally:
+        if owned:
+            close_headless(cli, sid)
+
+
+def cmd_audit_sch(a):
+    cmd = [sys.executable, os.path.join(SCRIPT_DIR, 'sch_audit_topology.py'), a.netlist, '--title', a.title]
+    if a.bom:
+        cmd += ['--bom', a.bom]
+    if a.json_out:
+        cmd += ['--json-out', a.json_out]
+    if a.md_out:
+        cmd += ['--md-out', a.md_out]
+    if a.no_fail:
+        cmd += ['--no-fail']
+    sys.exit(subprocess.run(cmd).returncode)
+
+
+def cmd_audit_mfg(a):
+    cmd = [sys.executable, os.path.join(SCRIPT_DIR, 'audit_mfg_package.py'), '--title', a.title]
+    if a.gerber:
+        cmd += ['--gerber', a.gerber]
+    if a.bom:
+        cmd += ['--bom', a.bom]
+    if a.cpl:
+        cmd += ['--cpl', a.cpl]
+    if a.json_out:
+        cmd += ['--json-out', a.json_out]
+    if a.md_out:
+        cmd += ['--md-out', a.md_out]
+    if a.no_fail:
+        cmd += ['--no-fail']
+    sys.exit(subprocess.run(cmd).returncode)
+
+
 def main():
     p = argparse.ArgumentParser(description='SunY JLCEDA Pro Unified CLI Runner')
     p.add_argument('--cli', default=None, help='Explicit path to LCEDA-Pro / easyeda-pro binary')
@@ -559,6 +660,37 @@ def main():
     pm.add_argument('--with-ibom', action='store_true')
     pm.add_argument('--with-pdf', action='store_true')
     pm.set_defaults(func=cmd_export_mfg)
+
+    pap = sub.add_parser('audit-pcb', help='Read-only deep PCB diagnostics (DFM/EMI/edge/silkscreen/sync)')
+    pap.add_argument('--project-id', default=None)
+    pap.add_argument('--project-path', default=None)
+    pap.add_argument('--session', default=None)
+    pap.add_argument('--reuse-gui', action='store_true', help='Reuse alive user GUI session without closing it')
+    pap.add_argument('--netlist', default=None, help='Optional schematic Protel2 .net or erc_netlist.json for 1:1 sync check')
+    pap.add_argument('--json-out', default=None)
+    pap.add_argument('--md-out', default=None)
+    pap.add_argument('--title', default='Existing PCB Read-Only Deep Audit')
+    pap.add_argument('--no-fail', action='store_true')
+    pap.set_defaults(func=cmd_audit_pcb)
+
+    pas = sub.add_parser('audit-sch', help='Read-only existing schematic topology, circuit rules & BOM audit')
+    pas.add_argument('--netlist', required=True, help='Protel2 .net or erc_netlist.json')
+    pas.add_argument('--bom', default=None, help='Optional BOM .csv/.tsv')
+    pas.add_argument('--json-out', default=None)
+    pas.add_argument('--md-out', default=None)
+    pas.add_argument('--title', default='Existing Schematic Read-Only Audit')
+    pas.add_argument('--no-fail', action='store_true')
+    pas.set_defaults(func=cmd_audit_sch)
+
+    pam = sub.add_parser('audit-mfg', help='Offline Gerber ZIP + BOM + CPL manufacturing package audit')
+    pam.add_argument('--gerber', default=None)
+    pam.add_argument('--bom', default=None)
+    pam.add_argument('--cpl', default=None)
+    pam.add_argument('--json-out', default=None)
+    pam.add_argument('--md-out', default=None)
+    pam.add_argument('--title', default='Offline Manufacturing Package Audit')
+    pam.add_argument('--no-fail', action='store_true')
+    pam.set_defaults(func=cmd_audit_mfg)
 
     args = p.parse_args()
     args.func(args)

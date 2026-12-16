@@ -8,10 +8,11 @@ description: >-
   splitting, PCB layout & HTML interactive pre-layout verification (8 stages),
   JLCPCB 2/4-layer stackup/impedance/DFM/SMT rules, and Gerber/CPL sign-off.
   Always pair with `easyeda-cli` whenever designing, drawing, polishing,
-  auditing, laying out, or exporting schematics, PCBs, BOMs, netlists, or
-  Gerbers in JLCEDA Pro (触发词: "SunY", "suny-jlceda-pro", "画原理图", "原理图打磨",
-  "审核原理图", "画PCB", "PCB布局", "PCB布线", "转PCB", "阻抗计算", "嘉立创打样",
-  "导出BOM", "导出Gerber", "DFM检查").
+  auditing, analyzing existing boards, laying out, or exporting schematics,
+  PCBs, BOMs, netlists, or Gerbers in JLCEDA Pro (触发词: "SunY", "suny-jlceda-pro",
+  "画原理图", "原理图打磨", "审核原理图", "分析原理图", "画PCB", "PCB布局",
+  "PCB布线", "分析PCB", "体检板子", "审查开源板", "转PCB", "阻抗计算",
+  "嘉立创打样", "导出BOM", "导出Gerber", "DFM检查", "降本优化").
 ---
 
 # SunY JLCEDA Pro — 嘉立创 EDA 全栈硬件工程技能
@@ -32,7 +33,7 @@ description: >-
    - **原理图（`ONLINE` 云工程）**：放器件 / NetFlag / NoConnect 用 `SCH_SourcePrimitiveComponent`；**画导线 / 虚线分框 / 文字标注必须在打开图页后用画布 API `SCH_PrimitiveWire.create` + `Rectangle.create` + `Text.create` + `eda.sch_Document.save()`**（自动合并 WIRE 组、自动生成 T 型结点圆点、100% 落盘云端）；所有极性与连线坐标必须由 `SCH_SourcePin.getGeometry()` 实时读取。
    - **PCB**：`PCB_Source*` 目前为 alpha，自动化操作优先用稳定的 **`PCB_Primitive*` 画布 API**。
 5. **证据驱动验收（Verify-Before-Assert）**：绝不凭脚本返回 `ok: true` 宣布完工；原理图须连过 **原生 ERC + Protel2 零单引脚门禁 + 分页 PNG 视觉复检 + 独立子代理 P0/P1 对抗审核**；PCB 须连过 **HTML 预布局碰撞检测 + 0 DRC / 0 飞线 + 2D/3D 视觉复检 + 制造文件核对**。
-6. **无头会话卫生**：自建无头会话结束时必须执行 `session close --session <id> --destroy`，绝不 `stop` 服务或触碰用户打开的桌面 GUI 窗口。
+6. **无头会话卫生与存量板“只读优先”纪律**：自建无头会话结束时必须执行 `session close --session <id> --destroy`，绝不 `stop` 服务或触碰用户桌面 GUI 窗口；分析**现有/第三方原理图或 PCB** 时，**必须先执行严格只读体检**（`audit-sch` / `audit-pcb` / `audit-mfg`，零修改原工程、零 `save()`），输出 P0/P1/P2 证据化诊断报告待用户确认后再按项修复。
 
 ---
 
@@ -46,6 +47,7 @@ description: >-
 | **原理图 ERC/网表校验、BOM 拆分与独立对抗审核** | [references/schematic-audit-checklist.md](./references/schematic-audit-checklist.md) | [scripts/verify_netlist_erc.py](./scripts/verify_netlist_erc.py)<br>[scripts/split_inventory_bom.py](./scripts/split_inventory_bom.py)<br>[scripts/lceda_runner.py](./scripts/lceda_runner.py) |
 | **PCB 板框/层叠规划、模块分区与 HTML 预布局** | [references/pcb-workflow.md](./references/pcb-workflow.md)<br>[references/jlcpcb-dfm-stackup.md](./references/jlcpcb-dfm-stackup.md) | [scripts/pcb_prelayout_viewer.py](./scripts/pcb_prelayout_viewer.py)<br>[scripts/pcb_apply_prelayout.js](./scripts/pcb_apply_prelayout.js)<br>[scripts/lceda_runner.py](./scripts/lceda_runner.py) |
 | **PCB 功率/EMI/安规布线、规则/覆铜、丝印精修与投产签收** | [references/pcb-layout-emi-checklist.md](./references/pcb-layout-emi-checklist.md)<br>[references/jlcpcb-dfm-stackup.md](./references/jlcpcb-dfm-stackup.md)<br>[references/lceda-pro-pitfalls.md](./references/lceda-pro-pitfalls.md) | [scripts/hw_calc.py](./scripts/hw_calc.py)<br>[scripts/pcb_setup_4layer_rules.js](./scripts/pcb_setup_4layer_rules.js)<br>[scripts/pcb_polish_silkscreen.js](./scripts/pcb_polish_silkscreen.js)<br>[scripts/pcb_export_mfg.js](./scripts/pcb_export_mfg.js)<br>[scripts/lceda_runner.py](./scripts/lceda_runner.py) |
+| **现有/第三方原理图、PCB 与生产包深度体检与降本分析（只读审计）** | [references/schematic-audit-checklist.md](./references/schematic-audit-checklist.md)<br>[references/pcb-layout-emi-checklist.md](./references/pcb-layout-emi-checklist.md)<br>[references/jlcpcb-dfm-stackup.md](./references/jlcpcb-dfm-stackup.md) | [scripts/sch_audit_topology.py](./scripts/sch_audit_topology.py)<br>[scripts/pcb_audit_board.js](./scripts/pcb_audit_board.js)<br>[scripts/audit_mfg_package.py](./scripts/audit_mfg_package.py)<br>[scripts/lceda_runner.py](./scripts/lceda_runner.py) |
 
 ---
 
@@ -60,8 +62,8 @@ description: >-
 
 ## 四、工具箱速查
 
-- **统一 CLI 编排器（支持 `--reuse-gui` 半离线协同，涵盖原理图与 4 层 PCB 全链路）**：
-  - `python3 <skill-dir>/scripts/lceda_runner.py {detect|create-project|draw-sch|export-verify|apply-pcb|setup-pcb|polish-silkscreen|export-mfg} --help`
+- **统一 CLI 编排器（支持 `--reuse-gui` 半离线协同，涵盖正向设计 + 存量板只读体检全链路）**：
+  - `python3 <skill-dir>/scripts/lceda_runner.py {detect|create-project|draw-sch|export-verify|apply-pcb|setup-pcb|polish-silkscreen|export-mfg|audit-pcb|audit-sch|audit-mfg} --help`
 - **确定性硬件计算器**：`python3 <skill-dir>/scripts/hw_calc.py {trace|via|gate|buck|ntc-hys|divider|rc|led|creepage} --help`
 - **通用 4 层规则预设模板**：[scripts/presets/4l_sig_gnd_pwr_sig.json](./scripts/presets/4l_sig_gnd_pwr_sig.json)（标准混合信号/电源）与 [scripts/presets/4l_low_emi_dual_gnd.json](./scripts/presets/4l_low_emi_dual_gnd.json)（Rick Hartley 双地层极低 EMI），可直接传给 `lceda_runner.py setup-pcb --spec` 套用。
 - **ERC + Protel2 网表门禁**：`python3 <skill-dir>/scripts/verify_netlist_erc.py <erc_netlist.json> --check-nets NET1,NET2`

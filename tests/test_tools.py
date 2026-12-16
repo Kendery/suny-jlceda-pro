@@ -74,6 +74,21 @@ class TestHardwareCalc(unittest.TestCase):
         led = run_py('hw_calc.py', ['led', '--vcc', '3.3', '--vf', '2.8', '--r-ohm', '470'])
         self.assertIn('1.06 mA', led.stdout)
 
+    def test_ipc2221_creepage_calculator(self):
+        # 20V USB-PD
+        r20 = run_py('hw_calc.py', ['creepage', '--voltage', '20'])
+        self.assertEqual(r20.returncode, 0)
+        self.assertIn('0.100 mm', r20.stdout)
+        # 325V peak (230VAC mains) -> triggers IEC 62368-1 safety note
+        r325 = run_py('hw_calc.py', ['creepage', '--voltage', '325'])
+        self.assertEqual(r325.returncode, 0)
+        self.assertIn('2.500 mm', r325.stdout)
+        self.assertIn('IEC 62368-1', r325.stdout)
+        # >500V linear extrapolation
+        r600 = run_py('hw_calc.py', ['creepage', '--voltage', '600'])
+        self.assertEqual(r600.returncode, 0)
+        self.assertIn('3.000 mm', r600.stdout)
+
 
 class TestErcAndNetlistGate(unittest.TestCase):
     def test_e03_fault_detection_and_pass(self):
@@ -270,6 +285,17 @@ class TestPcbAutomationHelpers(unittest.TestCase):
                 src = f.read()
             self.assertIn('eda.', src)
             self.assertNotIn('/Users/', src)
+
+    def test_universal_4layer_presets_valid_json(self):
+        presets_dir = os.path.join(SCRIPTS, 'presets')
+        for fname in ('4l_sig_gnd_pwr_sig.json', '4l_low_emi_dual_gnd.json'):
+            p = os.path.join(presets_dir, fname)
+            self.assertTrue(os.path.exists(p), f'Missing preset {fname}')
+            with open(p, encoding='utf-8') as f:
+                data = json.load(f)
+            self.assertEqual(data.get('copperLayers'), 4)
+            self.assertGreaterEqual(len(data.get('pours', [])), 2)
+            self.assertIn('viaMm', data)
 
 
 if __name__ == '__main__':

@@ -15,7 +15,7 @@
   - **PCB 8 阶段**：板框/安装孔/限高与嘉立创层叠冻结 → 强电/数字/模拟三区物理隔离 → **HTML5/SVG 交互式预布局与自动碰撞检测** → 载流/过孔/阻抗预算 → 关键路径优先布线（热环路/Kelvin/ESD 流经式/晶振孤岛/隔离槽） → 写入 PCB → L2 完整地平面与丝印精修 → 0 DRC + 2D/3D + Gerber/BOM/CPL 投产放行。
 - **嘉立创 EDA v4.1.x 实战避坑沉淀**：总结实测混合写盘法（解决 `ONLINE` 云工程下 `Source` 导线不合并与会话重开丢线问题）、T 型结点圆点拆段写法、8MB 分页导出规避、多页标题栏逐页保存、`getGeometry()` 实时极性判别。
 - **零依赖 Python 工程工具箱（告别大模型口算）**：
-  - `scripts/hw_calc.py`：IPC-2221 载流/压降、过孔并联数、MOS 栅极驱动高频功耗与开关损耗、Buck 电感纹波、NTC 比较器精确 2 节点 KCL 迟滞与 ADC 偏置、分压、RC 滤波、LED 限流。
+  - `scripts/hw_calc.py`：IPC-2221 载流/压降与高压爬电/电气间隙（`creepage`）、过孔并联数、MOS 栅极驱动高频功耗与开关损耗、Buck 电感纹波、NTC 比较器精确 2 节点 KCL 迟滞与 ADC 偏置、分压、RC 滤波、LED 限流（9 个子命令）。
   - `scripts/verify_netlist_erc.py`：原生 ERC + Protel2 网表自动化门禁（0 Fatal / 0 Error / 0 电气警告 / 0 单引脚网络）。
   - `scripts/split_inventory_bom.py`：将嘉立创导出的 BOM 自动按立创编号拆分为「现有库存出库」与「立创商城新采购」对照清单。
   - `scripts/pcb_prelayout_viewer.py`：输入 JSON 布局规划，自动生成带 5mm 网格的交互式 HTML5/SVG 预布局图，并自动报出重叠、越界、侵入安装孔与隔离槽问题。
@@ -45,7 +45,8 @@ suny-jlceda-pro/
 │   ├── pcb_setup_4layer_rules.js         # 4 层板叠层、DRC 规则预设、网络类/差分对、禁铜隔离槽与覆铜配置
 │   ├── pcb_polish_silkscreen.js          # 零重叠位号与接插件逐脚功能丝印引擎（自动避让焊盘与全部过孔）
 │   ├── pcb_export_mfg.js                 # 0-DRC 签收门禁 + 逐项无超时 Gerber/BOM/CPL 生产包导出
-│   ├── hw_calc.py                        # 确定性硬件工程计算器（8 个子命令）
+│   ├── presets/                          # 通用 4 层规则预设模板（标准 Sig-GND-PWR-Sig 与 Rick Hartley 双地层）
+│   ├── hw_calc.py                        # 确定性硬件工程计算器（9 个子命令，含 IPC-2221 爬电间隙）
 │   ├── verify_netlist_erc.py             # ERC + Protel2 零单引脚门禁校验
 │   ├── split_inventory_bom.py            # 库存出库 vs 立创采购单自动拆分
 │   └── pcb_prelayout_viewer.py           # 交互式 HTML5/SVG PCB 预布局与碰撞检测
@@ -95,8 +96,9 @@ python3 scripts/hw_calc.py via --current 10 --drill-mm 0.3
 # 2. 校验 100kHz MOS 栅极电阻热降额
 python3 scripts/hw_calc.py gate --qg-nc 105 --vdd 12 --fsw-khz 100 --r-ext 5.1 --r-rated-w 0.25
 
-# 3. 精确计算 NTC 比较器迟滞窗口与 ADC 并联偏置
+# 3. 精确计算 NTC 比较器迟滞窗口与 IPC-2221 电气间隙/爬电距离
 python3 scripts/hw_calc.py ntc-hys --r-ref-top 20000 --r-ref-bot 4700 --r-ser 4700 --r-hys 196000
+python3 scripts/hw_calc.py creepage --voltage 325
 
 # 4. 校验 ERC 与 Protel2 网表（0 错误 / 0 单引脚网络）
 python3 scripts/verify_netlist_erc.py step5a_result.json --check-nets +24V_BUS,GND,AGND
@@ -138,7 +140,7 @@ python3 scripts/lceda_runner.py export-mfg --reuse-gui --out-dir ./mfg_out --pre
 本技能的工程规范与审核清单综合了实际项目打磨经验以及以下优秀开源社区资源的设计理念：
 - [`easyeda/easyeda-cli-skill`](https://github.com/easyeda/easyeda-cli-skill)（嘉立创 EDA 专业版官方 CLI 驱动规范）
 - [`azonenberg/pcb-checklist`](https://github.com/azonenberg/pcb-checklist)（工业级 Schematic & Layout Sign-off 清单）
-- 开源 AI 硬件技能实践（证据驱动 Datasheet 审查、确定性工程计算、HTML 预布局验证与嘉立创 2/4 层 DFM 标准）
+- 行业权威开源硬件与原厂应用指南设计哲学：VESC / ODrive（大功率驱动与 Kelvin 采样）、TI / ADI（开关电源 Hot Loop 布局）、Henry Ott & Rick Hartley（统一地平面与双地层 4 层低 EMI 叠层）、ST `AN4488`（MCU 硬件基线）、IPC-2221B（载流与电气间隙标准）及嘉立创 2/4 层 DFM 工艺规范
 
 ## License
 

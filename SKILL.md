@@ -23,7 +23,7 @@ description: >-
 ## 一、六条全局不可违背的工程铁律
 
 1. **项目目录归位**：工作区下所有正式方案、原理图导出、PCB 导出与采购清单统一写入 `<workspace>/<项目名>/`（分别建 `原理图导出/`、`PCB导出/`）；临时脚本放在会话 scratch 目录，绝不污染项目根目录。
-2. **确定性算题（禁止大模型口算）**：凡涉及大电流线宽/压降、过孔并联数、高频栅极电阻热降额、Buck 电感纹波、NTC 比较器迟滞窗口与 ADC 负载偏置、分压、RC 滤波、LED 电流，**必须先运行 [scripts/hw_calc.py](./scripts/hw_calc.py)** 获取精确结果再落盘。
+2. **确定性算题（禁止大模型口算）**：凡涉及大电流线宽/压降、过孔并联数、高频栅极电阻热降额、Buck 电感纹波、NTC 比较器迟滞窗口与 ADC 负载偏置、分压、RC 滤波、LED 电流、IPC-2221 高压电气间隙/爬电距离，**必须先运行 [scripts/hw_calc.py](./scripts/hw_calc.py)** 获取精确结果再落盘。
 3. **库存优先 + 真规格核验 + 嘉立创降本**：
    - 若工作区存在本地库存表（如 `芯片汇总.xlsx`），**优先复用库存料号**；
    - **严禁盲信外部表格参数**，所有关键器件必须调用 `eda.lib_Device.getByLcscIds()` 核对立创库真实耐压、电流、极性、封装与温漂；
@@ -62,7 +62,8 @@ description: >-
 
 - **统一 CLI 编排器（支持 `--reuse-gui` 半离线协同，涵盖原理图与 4 层 PCB 全链路）**：
   - `python3 <skill-dir>/scripts/lceda_runner.py {detect|create-project|draw-sch|export-verify|apply-pcb|setup-pcb|polish-silkscreen|export-mfg} --help`
-- **确定性硬件计算器**：`python3 <skill-dir>/scripts/hw_calc.py {trace|via|gate|buck|ntc-hys|divider|rc|led} --help`
+- **确定性硬件计算器**：`python3 <skill-dir>/scripts/hw_calc.py {trace|via|gate|buck|ntc-hys|divider|rc|led|creepage} --help`
+- **通用 4 层规则预设模板**：[scripts/presets/4l_sig_gnd_pwr_sig.json](./scripts/presets/4l_sig_gnd_pwr_sig.json)（标准混合信号/电源）与 [scripts/presets/4l_low_emi_dual_gnd.json](./scripts/presets/4l_low_emi_dual_gnd.json)（Rick Hartley 双地层极低 EMI），可直接传给 `lceda_runner.py setup-pcb --spec` 套用。
 - **ERC + Protel2 网表门禁**：`python3 <skill-dir>/scripts/verify_netlist_erc.py <erc_netlist.json> --check-nets NET1,NET2`
 - **库存出库 vs 立创采购拆分**：`python3 <skill-dir>/scripts/split_inventory_bom.py --bom <BOM.csv> --inventory <库存表> --out <输出.md>`
 - **HTML 交互式 PCB 预布局与碰撞检测**：`python3 <skill-dir>/scripts/pcb_prelayout_viewer.py --spec <layout.json> --out <prelayout.html>`

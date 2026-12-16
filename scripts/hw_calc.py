@@ -11,6 +11,7 @@ Subcommands:
   divider  Resistor voltage divider output & Thevenin impedance
   rc       RC low-pass filter cutoff frequency (-3dB)
   led      LED current-limiting resistor & actual current check
+  creepage IPC-2221B Table 6-1 minimum conductor clearance/creepage by peak voltage
 
 Zero external dependencies (Python 3 stdlib only).
 """
@@ -163,6 +164,41 @@ def cmd_led(a):
         print(f'[LED Resistor] Vcc={a.vcc}V, Vf={a.vf}V, Target={a.target_ma}mA -> R_ideal={r_req:.1f} Ohm')
 
 
+def cmd_creepage(a):
+    """IPC-2221B Table 6-1 minimum electrical conductor spacing (mm) by peak DC/AC voltage."""
+    v = abs(a.voltage)
+    # Columns: (max_v, B1_internal, B2_ext_uncoated_<=3050m, B4_ext_soldermask, A6_ext_leads_uncoated)
+    table = [
+        (15.0,  0.05, 0.10, 0.05, 0.13),
+        (30.0,  0.05, 0.10, 0.05, 0.13),
+        (50.0,  0.10, 0.60, 0.13, 0.13),
+        (100.0, 0.10, 0.60, 0.13, 0.13),
+        (150.0, 0.20, 0.60, 0.40, 0.40),
+        (170.0, 0.20, 1.25, 0.40, 0.40),
+        (250.0, 0.20, 1.25, 0.40, 0.40),
+        (300.0, 0.20, 1.25, 0.40, 0.40),
+        (500.0, 0.25, 2.50, 0.80, 0.80),
+    ]
+    if v <= 500.0:
+        row = next(r for r in table if v <= r[0])
+        b1, b2, b4, a6 = row[1], row[2], row[3], row[4]
+    else:
+        dv = v - 500.0
+        b1 = 0.25 + dv * 0.0025
+        b2 = 2.50 + dv * 0.0050
+        b4 = 0.80 + dv * 0.00305
+        a6 = 0.80 + dv * 0.00305
+
+    margin = a.safety_factor
+    print(f'[IPC-2221B Conductor Spacing] V_peak={v:.1f}V (safety_factor={margin:.2f}x)')
+    print(f'  B1 Internal Layer              : {b1:.3f} mm ({b1/0.0254:.1f} mil) | Rec: {b1*margin:.3f} mm')
+    print(f'  B2 External Uncoated (<=3050m) : {b2:.3f} mm ({b2/0.0254:.1f} mil) | Rec: {b2*margin:.3f} mm')
+    print(f'  B4 External Soldermask Coated  : {b4:.3f} mm ({b4/0.0254:.1f} mil) | Rec: {b4*margin:.3f} mm')
+    print(f'  A6 External Uncoated Leads/Pads: {a6:.3f} mm ({a6/0.0254:.1f} mil) | Rec: {a6*margin:.3f} mm')
+    if v >= 150.0:
+        print('  [SAFETY NOTE] For mains / reinforced isolation (IEC 62368-1 / UL 60950), use >=6.4mm creepage (>=4.0mm with PCB milled slot).')
+
+
 def main():
     p = argparse.ArgumentParser(description='Deterministic Hardware Engineering Calculator')
     sub = p.add_subparsers(dest='cmd', required=True)
@@ -237,6 +273,11 @@ def main():
     pl.add_argument('--r-ohm', type=float, default=0.0)
     pl.add_argument('--target-ma', type=float, default=3.0)
     pl.set_defaults(func=cmd_led)
+
+    pc = sub.add_parser('creepage', help='IPC-2221B minimum clearance/creepage by peak voltage')
+    pc.add_argument('--voltage', type=float, required=True, help='Peak DC or AC working voltage (V_peak)')
+    pc.add_argument('--safety-factor', type=float, default=1.25, help='Engineering margin multiplier (default 1.25)')
+    pc.set_defaults(func=cmd_creepage)
 
     args = p.parse_args()
     args.func(args)

@@ -1,0 +1,32 @@
+{
+  "_comment": "Universal Rick Hartley Ultra-Low-EMI 4-Layer Preset (Top Sig+Local PWR / L2 Solid GND / L3 Solid GND / Bottom Sig+Local PWR). Ideal for EMC-critical, high-speed dual-sided controlled impedance, RF, or precision mixed-signal boards.",
+  "copperLayers": 4,
+  "ruleSetName": "SunY_4L_DualGND_LowEMI",
+  "originMil": [4000, 4000],
+  "defaultTrackMm": { "min": 0.1524, "default": 0.2032, "max": 10.0 },
+  "viaMm": { "drillMin": 0.30, "drillDefault": 0.30, "odMin": 0.50, "odDefault": 0.60 },
+  "defaultDiffPairLenTolMm": 2.0,
+  "trackPresets": [
+    { "name": "Track_PWR_ROUTED", "min": 0.30, "default": 0.80, "max": 5.0 },
+    { "name": "Track_RF_50OHM",   "min": 0.25, "default": 0.36, "max": 0.45 },
+    { "name": "Track_ANALOG",     "min": 0.20, "default": 0.30, "max": 1.0 }
+  ],
+  "diffPairPresets": [
+    { "name": "DP_USB_90OHM",  "wMin": 0.165, "wDef": 0.183, "wMax": 0.210, "sMin": 0.127, "sDef": 0.127, "lenTol": 2.0 },
+    { "name": "DP_ETH_100OHM", "wMin": 0.140, "wDef": 0.152, "wMax": 0.170, "sMin": 0.152, "sDef": 0.165, "lenTol": 2.0 }
+  ],
+  "netClasses": [
+    { "name": "PWR_ROUTED", "trackRule": "Track_PWR_ROUTED", "color": { "r": 217, "g": 119, "b": 6,   "alpha": 1 }, "nets": ["+5V", "+3.3V", "VDDA"] },
+    { "name": "ANALOG",     "trackRule": "Track_ANALOG",     "color": { "r": 147, "g": 51,  "b": 234, "alpha": 1 }, "nets": ["ADC_IN1", "ADC_IN2"] }
+  ],
+  "diffPairs": [
+    { "name": "USB_90OHM", "p": "USB_DP", "n": "USB_DN", "dpRule": "DP_USB_90OHM" }
+  ],
+  "copperMoats": [],
+  "pours": [
+    { "name": "L2_GND_PrimaryRef",   "net": "GND", "layer": 15, "x": 0.8, "y": 0.8, "w": 98.4, "h": 78.4, "prio": 0 },
+    { "name": "L3_GND_SecondaryRef", "net": "GND", "layer": 16, "x": 0.8, "y": 0.8, "w": 98.4, "h": 78.4, "prio": 0 }
+  ],
+  "stitchingVias": [],
+  "rebuildPours": true
+}
